@@ -99,7 +99,7 @@ func (s *Service) recordWebhookFailure(ctx context.Context, row store.ListDueWeb
 	})
 }
 
-func (s *Service) ListWebhookDeliveries(ctx context.Context, appID, status, eventType, cursor string, limit int) (WebhookDeliveryPageView, error) {
+func (s *Service) ListWebhookDeliveries(ctx context.Context, appID, status, eventType, deliveryID, cursor string, limit int) (WebhookDeliveryPageView, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
@@ -110,12 +110,13 @@ func (s *Service) ListWebhookDeliveries(ctx context.Context, appID, status, even
 		}
 	}
 	rows, err := s.store.Read(ctx).ListWebhookDeliveriesCursor(ctx, store.ListWebhookDeliveriesCursorParams{
-		AppID:     strings.TrimSpace(appID),
-		Status:    strings.ToLower(strings.TrimSpace(status)),
-		EventType: strings.TrimSpace(eventType),
-		CursorAt:  curAt,
-		CursorID:  curID,
-		LimitN:    int64(limit + 1),
+		DeliveryID: deliveryID,
+		AppID:      strings.TrimSpace(appID),
+		Status:     strings.ToLower(strings.TrimSpace(status)),
+		EventType:  strings.TrimSpace(eventType),
+		CursorAt:   curAt,
+		CursorID:   curID,
+		LimitN:     int64(limit + 1),
 	})
 	if err != nil {
 		return WebhookDeliveryPageView{}, err

@@ -159,6 +159,62 @@ func (q *Queries) DeletePendingTransfer(ctx context.Context, arg DeletePendingTr
 	return err
 }
 
+const getAdminTransfer = `-- name: GetAdminTransfer :one
+SELECT transfers.id, transfers.app_id, transfers.receiver_id, transfers.owner_kind, transfers.owner_id, transfers.chain_code, transfers.token_symbol, transfers.token_contract, transfers.tx_hash, transfers.log_index, transfers.from_address, transfers.to_address, transfers.block_number, transfers.block_hash, transfers.confirmations, transfers.raw_amount, transfers.amount_micro_usd, transfers.kyt_status, transfers.kyt_summary, transfers.kyt_detail_json, transfers.status, transfers.manual_reason, transfers.reviewed_by, transfers.review_note, transfers.credited_at, transfers.sweep_log_index, transfers.swept_at, transfers.sweep_batch_id, transfers.swept_tx_hash, transfers.created_at, transfers.updated_at,
+    CAST(EXISTS(SELECT 1 FROM payment_orders o WHERE o.id=transfers.owner_id AND transfers.owner_kind='payment_order' AND o.status='closed') AS INTEGER) AS closed_order,
+    CAST(status = 'manual_review' AND kyt_status = 'clean'
+    AND EXISTS (SELECT 1 FROM receiver_addresses r WHERE r.id = transfers.receiver_id AND r.quarantined_at IS NULL)
+    AS INTEGER) AS can_approve FROM transfers
+WHERE transfers.id = ?
+`
+
+type GetAdminTransferRow struct {
+	Transfer    Transfer
+	ClosedOrder int64
+	CanApprove  int64
+}
+
+func (q *Queries) GetAdminTransfer(ctx context.Context, id string) (GetAdminTransferRow, error) {
+	row := q.db.QueryRowContext(ctx, getAdminTransfer, id)
+	var i GetAdminTransferRow
+	err := row.Scan(
+		&i.Transfer.ID,
+		&i.Transfer.AppID,
+		&i.Transfer.ReceiverID,
+		&i.Transfer.OwnerKind,
+		&i.Transfer.OwnerID,
+		&i.Transfer.ChainCode,
+		&i.Transfer.TokenSymbol,
+		&i.Transfer.TokenContract,
+		&i.Transfer.TxHash,
+		&i.Transfer.LogIndex,
+		&i.Transfer.FromAddress,
+		&i.Transfer.ToAddress,
+		&i.Transfer.BlockNumber,
+		&i.Transfer.BlockHash,
+		&i.Transfer.Confirmations,
+		&i.Transfer.RawAmount,
+		&i.Transfer.AmountMicroUsd,
+		&i.Transfer.KytStatus,
+		&i.Transfer.KytSummary,
+		&i.Transfer.KytDetailJson,
+		&i.Transfer.Status,
+		&i.Transfer.ManualReason,
+		&i.Transfer.ReviewedBy,
+		&i.Transfer.ReviewNote,
+		&i.Transfer.CreditedAt,
+		&i.Transfer.SweepLogIndex,
+		&i.Transfer.SweptAt,
+		&i.Transfer.SweepBatchID,
+		&i.Transfer.SweptTxHash,
+		&i.Transfer.CreatedAt,
+		&i.Transfer.UpdatedAt,
+		&i.ClosedOrder,
+		&i.CanApprove,
+	)
+	return i, err
+}
+
 const getEVMChain = `-- name: GetEVMChain :one
 SELECT code, enabled, scan_start_block, last_scanned_block, last_scanned_hash, gas_balance_wei, gas_checked_at, last_scan_ok_at, last_scan_error, updated_at FROM evm_chains WHERE code = ?
 `
@@ -517,6 +573,103 @@ func (q *Queries) ListRecentPendingTransfers(ctx context.Context, arg ListRecent
 			&i.AmountMicroUsd,
 			&i.DetectedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReviewQueue = `-- name: ListReviewQueue :many
+SELECT transfers.id, transfers.app_id, transfers.receiver_id, transfers.owner_kind, transfers.owner_id, transfers.chain_code, transfers.token_symbol, transfers.token_contract, transfers.tx_hash, transfers.log_index, transfers.from_address, transfers.to_address, transfers.block_number, transfers.block_hash, transfers.confirmations, transfers.raw_amount, transfers.amount_micro_usd, transfers.kyt_status, transfers.kyt_summary, transfers.kyt_detail_json, transfers.status, transfers.manual_reason, transfers.reviewed_by, transfers.review_note, transfers.credited_at, transfers.sweep_log_index, transfers.swept_at, transfers.sweep_batch_id, transfers.swept_tx_hash, transfers.created_at, transfers.updated_at,
+    CAST(EXISTS(SELECT 1 FROM payment_orders o WHERE o.id=transfers.owner_id AND transfers.owner_kind='payment_order' AND o.status='closed') AS INTEGER) AS closed_order,
+    CAST(status = 'manual_review' AND kyt_status = 'clean'
+    AND EXISTS (SELECT 1 FROM receiver_addresses r WHERE r.id = transfers.receiver_id AND r.quarantined_at IS NULL)
+    AS INTEGER) AS can_approve FROM transfers
+WHERE status = 'manual_review'
+  AND (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR manual_reason = CAST(?2 AS TEXT))
+  AND amount_micro_usd >= CAST(?3 AS INTEGER)
+  AND (CAST(?4 AS INTEGER) = 0 OR amount_micro_usd <= CAST(?4 AS INTEGER))
+  AND (CAST(?5 AS TEXT) = '' OR (created_at, id) > (CAST(?5 AS TEXT), CAST(?6 AS TEXT)))
+ORDER BY created_at ASC, id ASC
+LIMIT ?7
+`
+
+type ListReviewQueueParams struct {
+	AppID     string
+	Reason    string
+	MinAmount int64
+	MaxAmount int64
+	CursorAt  string
+	CursorID  string
+	LimitN    int64
+}
+
+type ListReviewQueueRow struct {
+	Transfer    Transfer
+	ClosedOrder int64
+	CanApprove  int64
+}
+
+func (q *Queries) ListReviewQueue(ctx context.Context, arg ListReviewQueueParams) ([]ListReviewQueueRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewQueue,
+		arg.AppID,
+		arg.Reason,
+		arg.MinAmount,
+		arg.MaxAmount,
+		arg.CursorAt,
+		arg.CursorID,
+		arg.LimitN,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReviewQueueRow{}
+	for rows.Next() {
+		var i ListReviewQueueRow
+		if err := rows.Scan(
+			&i.Transfer.ID,
+			&i.Transfer.AppID,
+			&i.Transfer.ReceiverID,
+			&i.Transfer.OwnerKind,
+			&i.Transfer.OwnerID,
+			&i.Transfer.ChainCode,
+			&i.Transfer.TokenSymbol,
+			&i.Transfer.TokenContract,
+			&i.Transfer.TxHash,
+			&i.Transfer.LogIndex,
+			&i.Transfer.FromAddress,
+			&i.Transfer.ToAddress,
+			&i.Transfer.BlockNumber,
+			&i.Transfer.BlockHash,
+			&i.Transfer.Confirmations,
+			&i.Transfer.RawAmount,
+			&i.Transfer.AmountMicroUsd,
+			&i.Transfer.KytStatus,
+			&i.Transfer.KytSummary,
+			&i.Transfer.KytDetailJson,
+			&i.Transfer.Status,
+			&i.Transfer.ManualReason,
+			&i.Transfer.ReviewedBy,
+			&i.Transfer.ReviewNote,
+			&i.Transfer.CreditedAt,
+			&i.Transfer.SweepLogIndex,
+			&i.Transfer.SweptAt,
+			&i.Transfer.SweepBatchID,
+			&i.Transfer.SweptTxHash,
+			&i.Transfer.CreatedAt,
+			&i.Transfer.UpdatedAt,
+			&i.ClosedOrder,
+			&i.CanApprove,
 		); err != nil {
 			return nil, err
 		}
@@ -908,6 +1061,117 @@ func (q *Queries) SumCreditedTransfersByOwner(ctx context.Context, arg SumCredit
 	var total_micro_usd int64
 	err := row.Scan(&total_micro_usd)
 	return total_micro_usd, err
+}
+
+const transferNotifications = `-- name: TransferNotifications :many
+SELECT id, event_id, event_type, status, attempts, last_http_status, updated_at
+FROM webhook_deliveries
+WHERE app_id = ?1 AND event_id IN (
+  'evt_dep_' || CAST(?2 AS TEXT),
+  'evt_min_' || CAST(?2 AS TEXT),
+  'evt_rev_' || CAST(?2 AS TEXT),
+  'evt_q_' || CAST(?2 AS TEXT),
+  'evt_ord_p_' || CAST(?2 AS TEXT),
+  'evt_ord_paid_' || CAST(?3 AS TEXT),
+  'evt_ord_exp_' || CAST(?3 AS TEXT)
+)
+ORDER BY updated_at, id
+`
+
+type TransferNotificationsParams struct {
+	AppID      string
+	TransferID string
+	OrderID    string
+}
+
+type TransferNotificationsRow struct {
+	ID             string
+	EventID        string
+	EventType      string
+	Status         string
+	Attempts       int64
+	LastHttpStatus int64
+	UpdatedAt      string
+}
+
+func (q *Queries) TransferNotifications(ctx context.Context, arg TransferNotificationsParams) ([]TransferNotificationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, transferNotifications, arg.AppID, arg.TransferID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TransferNotificationsRow{}
+	for rows.Next() {
+		var i TransferNotificationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.EventType,
+			&i.Status,
+			&i.Attempts,
+			&i.LastHttpStatus,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const transferReviews = `-- name: TransferReviews :many
+SELECT action, actor, created_at, detail_json
+FROM audit_logs
+WHERE (entity_type = 'transfer' AND entity_id = CAST(?1 AS TEXT))
+   OR (entity_type = 'payment_order' AND entity_id = CAST(?2 AS TEXT)
+       AND action IN ('orders.fulfill', 'orders.recover'))
+ORDER BY created_at, id
+`
+
+type TransferReviewsParams struct {
+	TransferID string
+	OrderID    string
+}
+
+type TransferReviewsRow struct {
+	Action     string
+	Actor      string
+	CreatedAt  string
+	DetailJson string
+}
+
+func (q *Queries) TransferReviews(ctx context.Context, arg TransferReviewsParams) ([]TransferReviewsRow, error) {
+	rows, err := q.db.QueryContext(ctx, transferReviews, arg.TransferID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TransferReviewsRow{}
+	for rows.Next() {
+		var i TransferReviewsRow
+		if err := rows.Scan(
+			&i.Action,
+			&i.Actor,
+			&i.CreatedAt,
+			&i.DetailJson,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateEVMChainEnabled = `-- name: UpdateEVMChainEnabled :exec

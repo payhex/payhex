@@ -49,6 +49,7 @@ func (s *Service) Overview(ctx context.Context, appID string) (OverviewView, err
 		PublicOrigin:            s.cfg.PublicOrigin,
 		AutoSweepConfigured:     s.cfg.ExecutorAddress != "",
 		ExecutorAddress:         s.cfg.ExecutorAddress,
+		OldestReviewAt:          m.OldestReviewAt,
 		PendingReviews:          m.PendingReviews,
 		TodayCreditedCount:      m.TodayCreditedCount,
 		TodayCreditedMicroUSD:   m.TodayCreditedMicroUsd,

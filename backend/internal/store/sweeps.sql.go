@@ -411,22 +411,25 @@ func (q *Queries) ListPendingSweepBatches(ctx context.Context) ([]SweepBatch, er
 
 const listSweepBatches = `-- name: ListSweepBatches :many
 SELECT id, app_id, chain_code, token_symbol, token_contract, vault_address, mode, tx_hash, original_tx_hash, block_number, block_hash, void_reason, nonce, sender_address, total_micro_usd, item_count, status, error_summary, created_at, updated_at FROM sweep_batches
-WHERE (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))
-  AND (CAST(?2 AS TEXT) = '' OR chain_code = CAST(?2 AS TEXT))
-  AND (CAST(?3 AS TEXT) = '' OR status = CAST(?3 AS TEXT))
+WHERE (CAST(?1 AS TEXT) = '' OR (status = 'pending' AND created_at <= CAST(?1 AS TEXT)))
+  AND (CAST(?2 AS TEXT) = '' OR app_id = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS TEXT) = '' OR chain_code = CAST(?3 AS TEXT))
+  AND (CAST(?4 AS TEXT) = '' OR status = CAST(?4 AS TEXT))
 ORDER BY created_at DESC
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListSweepBatchesParams struct {
-	AppID     string
-	ChainCode string
-	Status    string
-	LimitN    int64
+	StaleBefore string
+	AppID       string
+	ChainCode   string
+	Status      string
+	LimitN      int64
 }
 
 func (q *Queries) ListSweepBatches(ctx context.Context, arg ListSweepBatchesParams) ([]SweepBatch, error) {
 	rows, err := q.db.QueryContext(ctx, listSweepBatches,
+		arg.StaleBefore,
 		arg.AppID,
 		arg.ChainCode,
 		arg.Status,

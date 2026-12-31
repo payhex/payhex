@@ -151,7 +151,7 @@ function Placeholder({
           {!missing && (
             <>
               <p>{t.unavailableSub}</p>
-              <button className="pay-action" disabled={busy} onClick={retry}>
+              <button type="button" className="pay-action" disabled={busy} onClick={retry}>
                 {t.retry}
               </button>
             </>
@@ -179,6 +179,12 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
   const [copiedAmt, setCopiedAmt] = React.useState(false);
   const [copiedAddr, setCopiedAddr] = React.useState(false);
   const [copyError, setCopyError] = React.useState(false);
+  const amtTimerRef = React.useRef<number | undefined>(undefined);
+  const addrTimerRef = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => () => {
+    window.clearTimeout(amtTimerRef.current);
+    window.clearTimeout(addrTimerRef.current);
+  }, []);
   const [nowMs, setNowMs] = React.useState<number>(() => Date.now());
 
   const query = useQuery({
@@ -265,7 +271,8 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
     setCopyError(!ok);
     if (ok) {
       setCopiedAmt(true);
-      window.setTimeout(() => setCopiedAmt(false), 1500);
+      window.clearTimeout(amtTimerRef.current);
+      amtTimerRef.current = window.setTimeout(() => setCopiedAmt(false), 1500);
     }
   }
 
@@ -275,7 +282,8 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
     setCopyError(!ok);
     if (ok) {
       setCopiedAddr(true);
-      window.setTimeout(() => setCopiedAddr(false), 1500);
+      window.clearTimeout(addrTimerRef.current);
+      addrTimerRef.current = window.setTimeout(() => setCopiedAddr(false), 1500);
     }
   }
 
@@ -306,7 +314,7 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
   const isPaid = checkout.status === "paid";
   const showTransfer = canPay && confirmedRoute === routeKey;
   const amount = isPaid ? checkout.paid_usd : canPay ? checkout.remaining_usd : checkout.amount_usd;
-  const network = activeChain?.code === "bsc" ? "BSC (BEP20)" : (activeChain?.display_name ?? "");
+  const network = activeChain?.exchange_network_hint || activeChain?.display_name || "";
   return (
     <Sheet
       locale={locale}
@@ -428,7 +436,10 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
             <strong>
               {t.sendOnly} {activeSym} {t.via} {network}
             </strong>
-            <p>{t.exchangeFeeTip}</p>
+            <p>
+              {activeChain.estimated_arrival ? `${activeChain.estimated_arrival} · ` : ""}
+              {t.exchangeFeeTip}
+            </p>
           </div>
         </div>
       ) : (
@@ -453,8 +464,7 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
                 >
                   {available.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.display_name}
-                      {c.code === "bsc" && " (BEP20)"}
+                      {c.exchange_network_hint || c.display_name}
                       {c.recommended && ` · ${t.recommendedShort}`}
                     </option>
                   ))}
@@ -471,7 +481,10 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
               )}
             </CheckoutRow>
           </div>
-          <p className="pay-caption">{t.selectHint}</p>
+          <p className="pay-caption">
+            {t.selectHint}
+            {activeChain.estimated_arrival ? ` · ${activeChain.estimated_arrival}` : ""}
+          </p>
           <button
             type="button"
             className="pay-action"
@@ -489,12 +502,12 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
           {t.paidTotal} ${checkout.paid_usd} / ${checkout.amount_usd}
         </p>
       )}
-      {!isPaid && !hasPending && !refreshFailed && (
+      {!isPaid && !refreshFailed && (
         <button
           type="button"
           className="pay-check"
           onClick={() => {
-            setSentChain(activeChain?.code ?? "");
+            setSentChain(checkout.pending_transfers?.[0]?.chain_code ?? activeChain?.code ?? "");
             setTxMsg("");
             setTxModalOpen(true);
           }}
@@ -569,11 +582,12 @@ function PaymentLinkPage({ locale, setLocale }: LanguageProps) {
       if (error || !data) throw new Error(response.status === 404 ? "not_found" : "unavailable");
       return data;
     },
+    refetchOnWindowFocus: false,
     retry: false,
   });
 
   const lnk = query.data;
-  if (!lnk || query.isError) {
+  if (!lnk) {
     return (
       <Placeholder
         locale={locale}

@@ -272,7 +272,7 @@ function ConsoleLayout({
               <span className="text-[14px] font-semibold tracking-tight text-[var(--ph-ink)]">PayHex Console</span>
             </div>
             <span className="rounded bg-[#eaecf0] px-1.5 py-0.5 font-mono-num text-[10px] font-medium text-[var(--ph-ink-secondary)]">
-              v1.0
+              v1.1
             </span>
           </div>
 
@@ -381,17 +381,17 @@ function ConsoleLayout({
       <main className="min-w-0 flex-1 bg-[var(--ph-surface)]" onClick={() => menuOpen && setMenuOpen(false)}>
         <div className="mx-auto max-w-[1200px] px-6 py-7 sm:px-8">
           <React.Suspense fallback={<div role="status" className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--ph-ink)] border-t-transparent" />}>
-          <Routes key={appId}>
-            <Route path="/" element={overviewQ.isError ? <QueryFailure query={overviewQ} /> : <OverviewPage data={ov} refreshing={overviewQ.isFetching} refresh={() => overviewQ.refetch()} />} />
-            <Route path="/transfers" element={<TransfersPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/links" element={<LinksPage />} />
+          <Routes>
+            <Route path="/" element={overviewQ.isError ? <QueryFailure query={overviewQ} /> : <OverviewPage key={appId} data={ov} refreshing={overviewQ.isFetching} refresh={() => overviewQ.refetch()} />} />
+            <Route path="/transfers" element={<TransfersPage key={appId} />} />
+            <Route path="/orders" element={<OrdersPage key={appId} />} />
+            <Route path="/accounts" element={<AccountsPage key={appId} />} />
+            <Route path="/links" element={<LinksPage key={appId} />} />
             <Route path="/compliance" element={<Navigate to="/compliance/reviews" replace />} />
-            <Route path="/compliance/:tab" element={<CompliancePage overview={ov} />} />
-            <Route path="/treasury/:tab?" element={<TreasuryPage />} />
+            <Route path="/compliance/:tab" element={<CompliancePage key={appId} overview={ov} />} />
+            <Route path="/treasury/:tab?" element={<TreasuryPage key={appId} />} />
             <Route path="/apps" element={<AppsPage />} />
-            <Route path="/webhooks" element={<WebhooksPage />} />
+            <Route path="/webhooks" element={<WebhooksPage key={appId} />} />
             <Route path="/system/:tab?" element={<SystemPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,6 +1,7 @@
 package gateway_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/payhex/payhex/backend/internal/gateway"
@@ -56,6 +57,14 @@ func TestPublicBrandIndependentOfApplicationName(t *testing.T) {
 	invalid := "url(test)"
 	if _, err := c.UpdateApp(ctx, "operator", "", c.app.ID, gateway.UpdateAppInput{BrandAccent: &invalid}); err == nil {
 		t.Error("invalid brand accent accepted")
+	}
+	longName := strings.Repeat("a", 81)
+	if _, err := c.UpdateApp(ctx, "operator", "", c.app.ID, gateway.UpdateAppInput{BrandName: &longName}); err == nil {
+		t.Error("oversized brand name accepted")
+	}
+	longLogo := "https://shop.example/" + strings.Repeat("a", 500) + ".png"
+	if _, err := c.UpdateApp(ctx, "operator", "", c.app.ID, gateway.UpdateAppInput{BrandLogoURL: &longLogo}); err == nil {
+		t.Error("oversized brand logo url accepted")
 	}
 	check(brand, logo, color)
 	empty := ""

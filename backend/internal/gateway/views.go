@@ -395,6 +395,7 @@ type ChainHealthRow struct {
 }
 
 type OverviewView struct {
+	OldestReviewAt          string           `json:"oldest_review_at,omitempty"`
 	PublicOrigin            string           `json:"public_origin"`
 	AutoSweepConfigured     bool             `json:"auto_sweep_configured"`
 	ExecutorAddress         string           `json:"executor_address,omitempty"`

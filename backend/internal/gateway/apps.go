@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/payhex/payhex/backend/internal/kit"
 	"github.com/payhex/payhex/backend/internal/store"
@@ -14,13 +15,19 @@ import (
 
 const webhookRotationGraceWindow = 24 * time.Hour
 
-func validateBrand(accent, logo string) error {
+func validateBrand(name, accent, logo string) error {
+	if utf8.RuneCountInString(name) > 80 {
+		return kit.BadRequest("invalid_brand_name", "Brand name must be at most 80 characters", "brand_name")
+	}
 	switch accent {
 	case "graphite", "blue", "indigo":
 	default:
 		return kit.BadRequest("invalid_brand_accent", "Choose graphite, blue or indigo", "brand_accent")
 	}
 	if logo != "" {
+		if len(logo) > 512 {
+			return kit.BadRequest("invalid_brand_logo_url", "Brand logo URL must be at most 512 characters", "brand_logo_url")
+		}
 		u, err := url.Parse(logo)
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 			return kit.BadRequest("invalid_brand_logo_url", "Enter an HTTPS image URL without credentials", "brand_logo_url")
@@ -128,7 +135,7 @@ func (s *Service) CreateApp(ctx context.Context, actor, clientIP string, in Crea
 	if accent == "" {
 		accent = "graphite"
 	}
-	if err := validateBrand(accent, strings.TrimSpace(in.BrandLogoURL)); err != nil {
+	if err := validateBrand(brandName, accent, strings.TrimSpace(in.BrandLogoURL)); err != nil {
 		return CreatedApp{}, err
 	}
 	now := kit.NowUTC()
@@ -200,8 +207,8 @@ func (s *Service) UpdateApp(ctx context.Context, actor, clientIP, appID string, 
 		if in.BrandAccent != nil {
 			cur.BrandAccent = strings.TrimSpace(*in.BrandAccent)
 		}
-		if in.BrandAccent != nil || in.BrandLogoURL != nil {
-			if err := validateBrand(cur.BrandAccent, cur.BrandLogoUrl); err != nil {
+		if in.BrandName != nil || in.BrandAccent != nil || in.BrandLogoURL != nil {
+			if err := validateBrand(cur.BrandName, cur.BrandAccent, cur.BrandLogoUrl); err != nil {
 				return err
 			}
 		}

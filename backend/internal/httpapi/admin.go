@@ -489,6 +489,40 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		return &transferPageOut{Body: page}, nil
 	})
 
+	type reviewQueueIn struct {
+		AppID  string `query:"app_id"`
+		Reason string `query:"reason"`
+		Min    int64  `query:"min_micro_usd" minimum:"0"`
+		Max    int64  `query:"max_micro_usd" minimum:"0"`
+		Cursor string `query:"cursor"`
+		Limit  int    `query:"limit"`
+	}
+	huma.Register(hapi, huma.Operation{
+		OperationID: "admin-review-queue", Method: http.MethodGet, Path: "/admin/v1/transfers/reviews",
+		Summary: "Oldest outstanding reviews first, filtered before pagination", Tags: []string{"Transfers"},
+	}, func(ctx context.Context, in *reviewQueueIn) (*transferPageOut, error) {
+		page, err := deps.Gateway.ReviewQueue(ctx, in.AppID, in.Reason, in.Min, in.Max, in.Cursor, in.Limit)
+		if err != nil {
+			return nil, mapErr(err)
+		}
+		return &transferPageOut{Body: page}, nil
+	})
+	type activityIn struct {
+		ID    string `path:"id"`
+		AppID string `query:"app_id"`
+	}
+	type activityOut struct{ Body gateway.TransferActivityView }
+	huma.Register(hapi, huma.Operation{
+		OperationID: "admin-transfer-activity", Method: http.MethodGet, Path: "/admin/v1/transfers/{id}/activity",
+		Summary: "Inspect a transfer, its reviews and associated merchant notifications", Tags: []string{"Transfers"},
+	}, func(ctx context.Context, in *activityIn) (*activityOut, error) {
+		v, err := deps.Gateway.TransferActivity(ctx, in.AppID, in.ID)
+		if err != nil {
+			return nil, mapErr(err)
+		}
+		return &activityOut{Body: v}, nil
+	})
+
 	type pendingTransfersOut struct {
 		Body struct {
 			Data []gateway.PendingTransferView `json:"data"`
@@ -991,11 +1025,12 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 
 	// 6. Webhooks
 	type listWhIn struct {
-		AppID     string `query:"app_id"`
-		Status    string `query:"status"`
-		EventType string `query:"event_type"`
-		Cursor    string `query:"cursor"`
-		Limit     int    `query:"limit"`
+		DeliveryID string `query:"delivery_id"`
+		AppID      string `query:"app_id"`
+		Status     string `query:"status"`
+		EventType  string `query:"event_type"`
+		Cursor     string `query:"cursor"`
+		Limit      int    `query:"limit"`
 	}
 	type webhookPageOut struct {
 		Body gateway.WebhookDeliveryPageView
@@ -1007,7 +1042,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Summary:     "Cursor-paginated list of outbound webhook deliveries",
 		Tags:        []string{"Webhooks"},
 	}, func(ctx context.Context, in *listWhIn) (*webhookPageOut, error) {
-		page, err := deps.Gateway.ListWebhookDeliveries(ctx, in.AppID, in.Status, in.EventType, in.Cursor, in.Limit)
+		page, err := deps.Gateway.ListWebhookDeliveries(ctx, in.AppID, in.Status, in.EventType, in.DeliveryID, in.Cursor, in.Limit)
 		if err != nil {
 			return nil, mapErr(err)
 		}

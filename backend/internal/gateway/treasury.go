@@ -503,11 +503,17 @@ func (s *Service) ListSweepBatches(ctx context.Context, appID string, chainCode,
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	var staleBefore string
+	if status == "needs_attention" {
+		staleBefore = time.Now().UTC().Add(-pendingStaleWindow).Format(time.RFC3339)
+		status = SweepStatusPending
+	}
 	rows, err := s.store.Read(ctx).ListSweepBatches(ctx, store.ListSweepBatchesParams{
-		AppID:     appID,
-		ChainCode: strings.ToLower(strings.TrimSpace(chainCode)),
-		Status:    strings.ToLower(strings.TrimSpace(status)),
-		LimitN:    int64(limit),
+		StaleBefore: staleBefore,
+		AppID:       appID,
+		ChainCode:   strings.ToLower(strings.TrimSpace(chainCode)),
+		Status:      strings.ToLower(strings.TrimSpace(status)),
+		LimitN:      int64(limit),
 	})
 	if err != nil {
 		return nil, err

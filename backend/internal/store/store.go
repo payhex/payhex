@@ -221,8 +221,21 @@ func MigrateExisting(dataDir string) error {
 	if err != nil {
 		return err
 	}
-	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_txlock=immediate&_pragma=foreign_keys(1)"}
-	db, err := sql.Open("sqlite", dsn.String())
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() == 0 {
+		return fmt.Errorf("expected a non-empty SQLite database at %s", path)
+	}
+	base := (&url.URL{Scheme: "file", Path: path}).String() + "?"
+	params := url.Values{}
+	params.Set("mode", "rw")
+	params.Add("_pragma", "synchronous(FULL)")
+	params.Add("_pragma", "busy_timeout(5000)")
+	params.Add("_pragma", "foreign_keys(1)")
+	params.Set("_txlock", "immediate")
+	db, err := sql.Open("sqlite", base+params.Encode())
 	if err != nil {
 		return err
 	}
@@ -247,10 +260,27 @@ func MigrateExisting(dataDir string) error {
 	if _, err := db.Exec("SELECT t.sweep_log_index, t.sweep_batch_id, a.brand_name, a.brand_logo_url FROM transfers t JOIN applications a ON a.id=t.app_id LIMIT 0"); err != nil {
 		return fmt.Errorf("unsupported PayHex schema: %w", err)
 	}
+	// Require exclusive offline access before modifying the schema (blocks if server or Litestream still holds a WAL reader).
+	var busy, logFrames, checkpointed int
+	if err := db.QueryRow("PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed); err != nil {
+		return fmt.Errorf("pre-migration wal_checkpoint(TRUNCATE) failed: %w", err)
+	}
+	if busy != 0 {
+		return fmt.Errorf("migration aborted before modifying database: wal_checkpoint busy=%d; stop all running payhex and backup processes first", busy)
+	}
 	if err := runMigrations(db); err != nil {
 		return err
 	}
-	return verifySchema(db)
+	if err := verifySchema(db); err != nil {
+		return err
+	}
+	if err := db.QueryRow("PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed); err != nil {
+		return fmt.Errorf("post-migration wal_checkpoint(TRUNCATE) failed: %w", err)
+	}
+	if busy != 0 {
+		return fmt.Errorf("migration committed, but post-migration wal_checkpoint was busy=%d", busy)
+	}
+	return nil
 }
 
 func verifySchema(db *sql.DB) error {

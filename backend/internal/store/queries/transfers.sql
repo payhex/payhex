@@ -182,3 +182,48 @@ UPDATE transfers SET status='treasury_only', reviewed_by=?, review_note=?, updat
 WHERE transfers.id=? AND status='manual_review' AND kyt_status='clean' AND owner_kind='payment_order'
 AND EXISTS (SELECT 1 FROM payment_orders o WHERE o.id=transfers.owner_id AND o.status='closed')
 AND EXISTS (SELECT 1 FROM receiver_addresses r WHERE r.id=transfers.receiver_id AND r.quarantined_at IS NULL);
+
+-- name: ListReviewQueue :many
+SELECT sqlc.embed(transfers),
+    CAST(EXISTS(SELECT 1 FROM payment_orders o WHERE o.id=transfers.owner_id AND transfers.owner_kind='payment_order' AND o.status='closed') AS INTEGER) AS closed_order,
+    CAST(status = 'manual_review' AND kyt_status = 'clean'
+    AND EXISTS (SELECT 1 FROM receiver_addresses r WHERE r.id = transfers.receiver_id AND r.quarantined_at IS NULL)
+    AS INTEGER) AS can_approve FROM transfers
+WHERE status = 'manual_review'
+  AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR app_id = CAST(sqlc.arg(app_id) AS TEXT))
+  AND (CAST(sqlc.arg(reason) AS TEXT) = '' OR manual_reason = CAST(sqlc.arg(reason) AS TEXT))
+  AND amount_micro_usd >= CAST(sqlc.arg(min_amount) AS INTEGER)
+  AND (CAST(sqlc.arg(max_amount) AS INTEGER) = 0 OR amount_micro_usd <= CAST(sqlc.arg(max_amount) AS INTEGER))
+  AND (CAST(sqlc.arg(cursor_at) AS TEXT) = '' OR (created_at, id) > (CAST(sqlc.arg(cursor_at) AS TEXT), CAST(sqlc.arg(cursor_id) AS TEXT)))
+ORDER BY created_at ASC, id ASC
+LIMIT sqlc.arg(limit_n);
+
+-- name: TransferNotifications :many
+SELECT id, event_id, event_type, status, attempts, last_http_status, updated_at
+FROM webhook_deliveries
+WHERE app_id = sqlc.arg(app_id) AND event_id IN (
+  'evt_dep_' || CAST(sqlc.arg(transfer_id) AS TEXT),
+  'evt_min_' || CAST(sqlc.arg(transfer_id) AS TEXT),
+  'evt_rev_' || CAST(sqlc.arg(transfer_id) AS TEXT),
+  'evt_q_' || CAST(sqlc.arg(transfer_id) AS TEXT),
+  'evt_ord_p_' || CAST(sqlc.arg(transfer_id) AS TEXT),
+  'evt_ord_paid_' || CAST(sqlc.arg(order_id) AS TEXT),
+  'evt_ord_exp_' || CAST(sqlc.arg(order_id) AS TEXT)
+)
+ORDER BY updated_at, id;
+
+-- name: TransferReviews :many
+SELECT action, actor, created_at, detail_json
+FROM audit_logs
+WHERE (entity_type = 'transfer' AND entity_id = CAST(sqlc.arg(transfer_id) AS TEXT))
+   OR (entity_type = 'payment_order' AND entity_id = CAST(sqlc.arg(order_id) AS TEXT)
+       AND action IN ('orders.fulfill', 'orders.recover'))
+ORDER BY created_at, id;
+
+-- name: GetAdminTransfer :one
+SELECT sqlc.embed(transfers),
+    CAST(EXISTS(SELECT 1 FROM payment_orders o WHERE o.id=transfers.owner_id AND transfers.owner_kind='payment_order' AND o.status='closed') AS INTEGER) AS closed_order,
+    CAST(status = 'manual_review' AND kyt_status = 'clean'
+    AND EXISTS (SELECT 1 FROM receiver_addresses r WHERE r.id = transfers.receiver_id AND r.quarantined_at IS NULL)
+    AS INTEGER) AS can_approve FROM transfers
+WHERE transfers.id = ?;

@@ -117,25 +117,28 @@ func (q *Queries) ListDueWebhooksFair(ctx context.Context, arg ListDueWebhooksFa
 
 const listWebhookDeliveriesCursor = `-- name: ListWebhookDeliveriesCursor :many
 SELECT id, app_id, event_id, event_type, payload_json, attempts, next_attempt_at, last_http_status, last_error, status, created_at, updated_at FROM webhook_deliveries
-WHERE (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))
-  AND (CAST(?2 AS TEXT) = '' OR status = CAST(?2 AS TEXT))
-  AND (CAST(?3 AS TEXT) = '' OR event_type = CAST(?3 AS TEXT))
-  AND (CAST(?4 AS TEXT) = '' OR created_at < CAST(?4 AS TEXT) OR (created_at = CAST(?4 AS TEXT) AND id < CAST(?5 AS TEXT)))
+WHERE (CAST(?1 AS TEXT) = '' OR id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR app_id = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS TEXT) = '' OR status = CAST(?3 AS TEXT))
+  AND (CAST(?4 AS TEXT) = '' OR event_type = CAST(?4 AS TEXT))
+  AND (CAST(?5 AS TEXT) = '' OR created_at < CAST(?5 AS TEXT) OR (created_at = CAST(?5 AS TEXT) AND id < CAST(?6 AS TEXT)))
 ORDER BY created_at DESC, id DESC
-LIMIT ?6
+LIMIT ?7
 `
 
 type ListWebhookDeliveriesCursorParams struct {
-	AppID     string
-	Status    string
-	EventType string
-	CursorAt  string
-	CursorID  string
-	LimitN    int64
+	DeliveryID string
+	AppID      string
+	Status     string
+	EventType  string
+	CursorAt   string
+	CursorID   string
+	LimitN     int64
 }
 
 func (q *Queries) ListWebhookDeliveriesCursor(ctx context.Context, arg ListWebhookDeliveriesCursorParams) ([]WebhookDelivery, error) {
 	rows, err := q.db.QueryContext(ctx, listWebhookDeliveriesCursor,
+		arg.DeliveryID,
 		arg.AppID,
 		arg.Status,
 		arg.EventType,

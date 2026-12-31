@@ -551,6 +551,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/transfers/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oldest outstanding reviews first, filtered before pagination */
+        get: operations["admin-review-queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/transfers/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect a transfer, its reviews and associated merchant notifications */
+        get: operations["admin-transfer-activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/transfers/{id}/approve": {
         parameters: {
             query?: never;
@@ -987,6 +1021,18 @@ export interface components {
             readonly $schema?: string;
             note: string;
         };
+        NotificationActivity: {
+            /** Format: int64 */
+            attempts: number;
+            event_id: string;
+            event_type: string;
+            id: string;
+            /** Format: int64 */
+            last_http_status: number;
+            order_level: boolean;
+            status: string;
+            updated_at: string;
+        };
         OfflineBatchPlan: {
             /**
              * Format: uri
@@ -1067,6 +1113,7 @@ export interface components {
             /** Format: int64 */
             exhausted_webhooks: number;
             maintenance_freeze: boolean;
+            oldest_review_at?: string;
             /** Format: int64 */
             pending_reviews: number;
             public_origin: string;
@@ -1275,6 +1322,11 @@ export interface components {
             note: string;
             transfer_ids: string[] | null;
         };
+        ReviewActivity: {
+            action: string;
+            actor: string;
+            created_at: string;
+        };
         RotateRcvInBody: {
             /**
              * Format: uri
@@ -1459,6 +1511,17 @@ export interface components {
             allowed: boolean;
             contract: string;
             symbol: string;
+        };
+        TransferActivityView: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/admin/v1/schemas/TransferActivityView.json
+             */
+            readonly $schema?: string;
+            notifications: components["schemas"]["NotificationActivity"][] | null;
+            reviews: components["schemas"]["ReviewActivity"][] | null;
+            transfer: components["schemas"]["TransferView"];
         };
         TransferPageView: {
             /**
@@ -2688,6 +2751,75 @@ export interface operations {
             };
         };
     };
+    "admin-review-queue": {
+        parameters: {
+            query?: {
+                app_id?: string;
+                reason?: string;
+                min_micro_usd?: number;
+                max_micro_usd?: number;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferPageView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-transfer-activity": {
+        parameters: {
+            query?: {
+                app_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferActivityView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "admin-approve-transfer": {
         parameters: {
             query?: never;
@@ -2796,6 +2928,7 @@ export interface operations {
     "admin-list-webhooks": {
         parameters: {
             query?: {
+                delivery_id?: string;
                 app_id?: string;
                 status?: string;
                 event_type?: string;

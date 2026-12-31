@@ -134,7 +134,8 @@ WHERE chain_code = ? AND tx_hash = ?;
 
 -- name: ListSweepBatches :many
 SELECT * FROM sweep_batches
-WHERE (CAST(sqlc.arg(app_id) AS TEXT) = '' OR app_id = CAST(sqlc.arg(app_id) AS TEXT))
+WHERE (CAST(sqlc.arg(stale_before) AS TEXT) = '' OR (status = 'pending' AND created_at <= CAST(sqlc.arg(stale_before) AS TEXT)))
+  AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR app_id = CAST(sqlc.arg(app_id) AS TEXT))
   AND (CAST(sqlc.arg(chain_code) AS TEXT) = '' OR chain_code = CAST(sqlc.arg(chain_code) AS TEXT))
   AND (CAST(sqlc.arg(status) AS TEXT) = '' OR status = CAST(sqlc.arg(status) AS TEXT))
 ORDER BY created_at DESC

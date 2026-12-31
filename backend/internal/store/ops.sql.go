@@ -198,6 +198,8 @@ const getOverviewMetrics = `-- name: GetOverviewMetrics :one
 SELECT
     (SELECT COUNT(*) FROM transfers t1 WHERE t1.status = 'manual_review'
         AND (CAST(?1 AS TEXT) = '' OR t1.app_id = CAST(?1 AS TEXT))) AS pending_reviews,
+    CAST(COALESCE((SELECT MIN(created_at) FROM transfers WHERE status = 'manual_review'
+        AND (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))), '') AS TEXT) AS oldest_review_at,
     (SELECT COUNT(*) FROM transfers t2 WHERE t2.status = 'credited' AND t2.created_at >= ?2
         AND (CAST(?1 AS TEXT) = '' OR t2.app_id = CAST(?1 AS TEXT))) AS today_credited_count,
     (SELECT CAST(COALESCE(SUM(t3.amount_micro_usd), 0) AS INTEGER) FROM transfers t3 WHERE t3.status = 'credited' AND t3.created_at >= ?2
@@ -222,6 +224,7 @@ type GetOverviewMetricsParams struct {
 
 type GetOverviewMetricsRow struct {
 	PendingReviews          int64
+	OldestReviewAt          string
 	TodayCreditedCount      int64
 	TodayCreditedMicroUsd   int64
 	UnsweptCleanMicroUsd    int64
@@ -236,6 +239,7 @@ func (q *Queries) GetOverviewMetrics(ctx context.Context, arg GetOverviewMetrics
 	var i GetOverviewMetricsRow
 	err := row.Scan(
 		&i.PendingReviews,
+		&i.OldestReviewAt,
 		&i.TodayCreditedCount,
 		&i.TodayCreditedMicroUsd,
 		&i.UnsweptCleanMicroUsd,

@@ -391,7 +391,17 @@ func TestBrandMigrationRequiresExplicitOfflineUpgrade(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("created a database")
 	}
-	db, err := sql.Open("sqlite", path)
+	// Empty database file must be rejected cleanly.
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateExisting(dir); err == nil {
+		t.Fatal("accepted empty database file")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +418,42 @@ func TestBrandMigrationRequiresExplicitOfflineUpgrade(t *testing.T) {
 		VALUES ('app_old', 'hash', 'Private', 'Merchant Pay', 'key', 'prefix', 'secret', 'now', 'now')`); err != nil {
 		t.Fatal(err)
 	}
+
+	// An active reader snapshot on a WAL DB must block MigrateExisting BEFORE modifying the schema.
+	readerConn, err := sql.Open("sqlite", path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rtx, err := readerConn.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		readerConn.Close()
+		t.Fatal(err)
+	}
+	var cnt int
+	if err := rtx.QueryRow(`SELECT COUNT(*) FROM applications`).Scan(&cnt); err != nil || cnt != 1 {
+		_ = rtx.Rollback()
+		readerConn.Close()
+		t.Fatalf("reader snapshot failed: cnt=%d err=%v", cnt, err)
+	}
 	if err := db.Close(); err != nil {
+		_ = rtx.Rollback()
+		readerConn.Close()
+		t.Fatal(err)
+	}
+	if err := MigrateExisting(dir); err == nil || !strings.Contains(err.Error(), "busy") {
+		_ = rtx.Rollback()
+		readerConn.Close()
+		t.Fatalf("expected busy pre-check error while reader holds WAL snapshot, got: %v", err)
+	}
+	// Verify schema version stayed at 1 after busy abort.
+	var verAfterBusy int
+	if err := rtx.QueryRow(`PRAGMA user_version`).Scan(&verAfterBusy); err != nil || verAfterBusy != 1 {
+		_ = rtx.Rollback()
+		readerConn.Close()
+		t.Fatalf("expected user_version to remain 1 after busy abort, got %d err=%v", verAfterBusy, err)
+	}
+	_ = rtx.Rollback()
+	if err := readerConn.Close(); err != nil {
 		t.Fatal(err)
 	}
 	for _, open := range []func() (*Store, error){

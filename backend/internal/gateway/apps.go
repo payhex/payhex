@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -13,9 +14,25 @@ import (
 
 const webhookRotationGraceWindow = 24 * time.Hour
 
+func validateBrand(accent, logo string) error {
+	switch accent {
+	case "graphite", "blue", "indigo":
+	default:
+		return kit.BadRequest("invalid_brand_accent", "Choose graphite, blue or indigo", "brand_accent")
+	}
+	if logo != "" {
+		u, err := url.Parse(logo)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+			return kit.BadRequest("invalid_brand_logo_url", "Enter an HTTPS image URL without credentials", "brand_logo_url")
+		}
+	}
+	return nil
+}
+
 type CreateAppInput struct {
 	Name                   string
 	BrandName              string
+	BrandAccent            string
 	BrandLogoURL           string
 	HostedCheckoutEnabled  bool
 	WebhookURL             string
@@ -28,6 +45,7 @@ type CreateAppInput struct {
 type UpdateAppInput struct {
 	Name                   *string
 	BrandName              *string
+	BrandAccent            *string
 	BrandLogoURL           *string
 	HostedCheckoutEnabled  *bool
 	WebhookURL             *string
@@ -50,6 +68,7 @@ func toApplicationView(a store.Application) ApplicationView {
 		AppHashHex:                 a.AppHashHex,
 		Name:                       a.Name,
 		BrandName:                  a.BrandName,
+		BrandAccent:                a.BrandAccent,
 		BrandLogoURL:               a.BrandLogoUrl,
 		HostedCheckoutEnabled:      a.HostedCheckoutEnabled == 1,
 		APIKeyPrefix:               a.ApiKeyPrefix,
@@ -105,8 +124,12 @@ func (s *Service) CreateApp(ctx context.Context, actor, clientIP string, in Crea
 		allowJSON = string(b)
 	}
 	brandName := strings.TrimSpace(in.BrandName)
-	if brandName == "" {
-		brandName = name
+	accent := strings.TrimSpace(in.BrandAccent)
+	if accent == "" {
+		accent = "graphite"
+	}
+	if err := validateBrand(accent, strings.TrimSpace(in.BrandLogoURL)); err != nil {
+		return CreatedApp{}, err
 	}
 	now := kit.NowUTC()
 	var created store.Application
@@ -117,6 +140,7 @@ func (s *Service) CreateApp(ctx context.Context, actor, clientIP string, in Crea
 			AppHashHex:             kit.AppHashHex(appID),
 			Name:                   name,
 			BrandName:              brandName,
+			BrandAccent:            accent,
 			BrandLogoUrl:           strings.TrimSpace(in.BrandLogoURL),
 			HostedCheckoutEnabled:  b2i(in.HostedCheckoutEnabled),
 			ApiKeyHash:             keyHash,
@@ -173,6 +197,14 @@ func (s *Service) UpdateApp(ctx context.Context, actor, clientIP, appID string, 
 		if in.BrandLogoURL != nil {
 			cur.BrandLogoUrl = strings.TrimSpace(*in.BrandLogoURL)
 		}
+		if in.BrandAccent != nil {
+			cur.BrandAccent = strings.TrimSpace(*in.BrandAccent)
+		}
+		if in.BrandAccent != nil || in.BrandLogoURL != nil {
+			if err := validateBrand(cur.BrandAccent, cur.BrandLogoUrl); err != nil {
+				return err
+			}
+		}
 		if in.HostedCheckoutEnabled != nil {
 			cur.HostedCheckoutEnabled = b2i(*in.HostedCheckoutEnabled)
 		}
@@ -215,6 +247,7 @@ func (s *Service) UpdateApp(ctx context.Context, actor, clientIP, appID string, 
 		if err := q.UpdateApplication(txCtx, store.UpdateApplicationParams{
 			Name:                   cur.Name,
 			BrandName:              cur.BrandName,
+			BrandAccent:            cur.BrandAccent,
 			BrandLogoUrl:           cur.BrandLogoUrl,
 			HostedCheckoutEnabled:  cur.HostedCheckoutEnabled,
 			WebhookUrl:             cur.WebhookUrl,

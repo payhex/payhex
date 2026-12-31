@@ -38,12 +38,14 @@ SELECT r.*, a.name AS app_name,
 FROM receiver_addresses r
 JOIN applications a ON a.id = r.app_id
 WHERE r.quarantined_at IS NOT NULL
+  AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR r.app_id = CAST(sqlc.arg(app_id) AS TEXT))
   AND (CAST(sqlc.arg(cursor_time) AS TEXT) = '' OR (r.quarantined_at, r.id) < (sqlc.arg(cursor_time), sqlc.arg(cursor_id)))
 ORDER BY r.quarantined_at DESC, r.id DESC
 LIMIT sqlc.arg(limit_n);
 
 -- name: CountQuarantinedReceivers :one
-SELECT COUNT(*) FROM receiver_addresses WHERE quarantined_at IS NOT NULL;
+SELECT COUNT(*) FROM receiver_addresses WHERE quarantined_at IS NOT NULL
+  AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR app_id = CAST(sqlc.arg(app_id) AS TEXT));
 
 -- name: QuarantineReceiverAddress :exec
 UPDATE receiver_addresses

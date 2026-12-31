@@ -421,10 +421,6 @@ func (s *Service) GetPublicCheckout(ctx context.Context, publicToken string) (Pu
 		return PublicCheckoutView{}, err
 	}
 	expired := order.Status == OrderStatusOpen && orderExpired(order)
-	brand := a.BrandName
-	if brand == "" {
-		brand = a.Name
-	}
 	progress := make([]CheckoutProgress, 0, len(ov.PendingTransfers))
 	for _, p := range ov.PendingTransfers {
 		progress = append(progress, CheckoutProgress{TxHash: p.TxHash, LogIndex: p.LogIndex, ChainCode: p.ChainCode, Confirmations: p.Confirmations, MinConfirmations: p.MinConfirmations})
@@ -432,7 +428,8 @@ func (s *Service) GetPublicCheckout(ctx context.Context, publicToken string) (Pu
 	return PublicCheckoutView{
 		Simulation:       s.cfg.DevMode,
 		OrderID:          order.ID,
-		BrandName:        brand,
+		BrandName:        a.BrandName,
+		BrandAccent:      a.BrandAccent,
 		BrandLogoURL:     a.BrandLogoUrl,
 		Status:           order.Status,
 		Expired:          expired,
@@ -577,13 +574,10 @@ func (s *Service) GetPublicLink(ctx context.Context, slug string) (PublicLinkVie
 	if err != nil || a.Status != "active" || a.HostedCheckoutEnabled == 0 {
 		return PublicLinkView{}, kit.NotFound("Payment link is unavailable")
 	}
-	brand := a.BrandName
-	if brand == "" {
-		brand = a.Name
-	}
 	v := PublicLinkView{
 		Simulation: s.cfg.DevMode, Slug: lnk.Slug,
-		BrandName:    brand,
+		BrandName:    a.BrandName,
+		BrandAccent:  a.BrandAccent,
 		BrandLogoURL: a.BrandLogoUrl,
 		Title:        lnk.Title,
 		Description:  lnk.Description,

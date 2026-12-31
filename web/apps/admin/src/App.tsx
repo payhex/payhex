@@ -1,3 +1,4 @@
+import { ApplicationScope, scopeParams } from "./lib/scope";
 import { QueryFailure } from "./components/QueryFailure";
 import React from "react";
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router";
@@ -6,7 +7,11 @@ import {
   Activity,
   AppWindow,
   ArrowDownLeft,
+  ChevronsUpDown,
+  Grid2X2,
   Link2,
+  Menu,
+  X,
   LogOut,
   Receipt,
   Search,
@@ -176,17 +181,26 @@ function ConsoleLayout({
   const { t, locale, setLocale } = useAdminI18n();
   const [searchOpen, setSearchOpen] = React.useState(false);
 
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [appId, setAppId] = React.useState("");
+  const appsQ = useQuery({
+    queryKey: ["admin-apps"],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/apps")).data ?? [],
+  });
+  const activeApp = appsQ.data?.find(app => app.id === appId);
   const overviewQ = useQuery({
-    queryKey: ["admin-overview"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/overview")),
+    queryKey: ["admin-overview", appId],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/overview", scopeParams(appId))),
     refetchInterval: 15_000,
   });
 
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
+        setMenuOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -244,24 +258,39 @@ function ConsoleLayout({
   ];
 
   return (
-    <div className="flex min-h-screen bg-[var(--ph-surface)]">
-      {/* Left 232px Sidebar */}
-      <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-[var(--ph-border)] bg-[var(--ph-shell)]">
-        <div className="space-y-3 p-3.5">
-          <div className="flex items-center justify-between px-1.5">
+    <ApplicationScope.Provider value={appId}>
+    <div className="console-shell flex min-h-screen bg-[var(--ph-surface)]">
+      <aside data-expanded={menuOpen} className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-[var(--ph-border)] bg-[var(--ph-shell)]">
+        <div className="console-tools space-y-3 p-3.5">
+          <button type="button" className="console-menu" aria-controls="console-nav" aria-expanded={menuOpen}
+            aria-label={locale === "en" ? "Navigation" : "导航"} onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+          <div className="console-title flex items-center justify-between px-1.5">
             <div className="flex items-center gap-2">
               <PayHexMark className="h-6 w-6" />
-              <span className="text-[14px] font-semibold tracking-tight text-[var(--ph-ink)]">PayHex</span>
+              <span className="text-[14px] font-semibold tracking-tight text-[var(--ph-ink)]">PayHex Console</span>
             </div>
             <span className="rounded bg-[#eaecf0] px-1.5 py-0.5 font-mono-num text-[10px] font-medium text-[var(--ph-ink-secondary)]">
               v1.0
             </span>
           </div>
 
+          <label className="console-scope">
+            <span>{activeApp ? Array.from(activeApp.name)[0]?.toUpperCase() : <Grid2X2 size={15} />}</span>
+            <strong className="truncate">{activeApp?.name || appId || t.allApps}</strong>
+            <ChevronsUpDown className="ml-auto shrink-0 text-[var(--ph-ink-muted)]" size={15} />
+            <select value={appId} aria-label={t.appScope} onChange={e => setAppId(e.target.value)}>
+              <option value="">{t.allApps}</option>
+              {appsQ.data?.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+          {appsQ.isError && <button type="button" className="text-xs text-[var(--ph-danger-ink)]" onClick={() => appsQ.refetch()}>{t.refresh}</button>}
           <button
             type="button"
-            onClick={() => setSearchOpen(true)}
-            className="flex h-8 w-full items-center justify-between rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs text-[var(--ph-ink-muted)] shadow-[0_1px_1px_rgba(16,24,40,0.02)] hover:border-[var(--ph-border-strong)] cursor-pointer transition-colors"
+            aria-label={t.searchShort}
+            onClick={() => { setMenuOpen(false); setSearchOpen(true); }}
+            className="console-search flex h-8 w-full items-center justify-between rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs text-[var(--ph-ink-muted)] shadow-[0_1px_1px_rgba(16,24,40,0.02)] hover:border-[var(--ph-border-strong)] cursor-pointer transition-colors"
           >
             <span className="flex items-center gap-1.5 truncate">
               <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ph-ink-faint)]" />
@@ -275,7 +304,7 @@ function ConsoleLayout({
 
         {/* 3-Group · 10-Domain Orthogonal Navigation */}
         {devMode && <div className="mx-4 mb-2 rounded-md bg-[var(--ph-warn-bg)] px-3 py-2 text-xs font-medium text-[var(--ph-warn-ink)]">{t.simulation}</div>}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+        <nav id="console-nav" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
           {groups.map((grp) => (
             <div key={grp.title}>
               <div className="mb-1 px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ph-ink-faint)]">
@@ -287,6 +316,7 @@ function ConsoleLayout({
                   return (
                     <NavLink
                       key={item.to}
+                      onClick={() => setMenuOpen(false)}
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
@@ -321,7 +351,7 @@ function ConsoleLayout({
           ))}
         </nav>
 
-        <div className="space-y-2 border-t border-[var(--ph-border)] p-3">
+        <div className="console-account space-y-2 border-t border-[var(--ph-border)] p-3">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
               <div className="truncate text-xs font-medium text-[var(--ph-ink)]">{email || "operator"}</div>
@@ -348,10 +378,10 @@ function ConsoleLayout({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 bg-[var(--ph-surface)]">
+      <main className="min-w-0 flex-1 bg-[var(--ph-surface)]" onClick={() => menuOpen && setMenuOpen(false)}>
         <div className="mx-auto max-w-[1200px] px-6 py-7 sm:px-8">
           <React.Suspense fallback={<div role="status" className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--ph-ink)] border-t-transparent" />}>
-          <Routes>
+          <Routes key={appId}>
             <Route path="/" element={overviewQ.isError ? <QueryFailure query={overviewQ} /> : <OverviewPage data={ov} refreshing={overviewQ.isFetching} refresh={() => overviewQ.refetch()} />} />
             <Route path="/transfers" element={<TransfersPage />} />
             <Route path="/orders" element={<OrdersPage />} />
@@ -369,8 +399,9 @@ function ConsoleLayout({
         </div>
       </main>
 
-      <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
+      <CommandSearch key={appId} open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
+    </ApplicationScope.Provider>
   );
 }
 

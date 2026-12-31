@@ -1,2 +1,69 @@
 @import "@payhex/ui/theme.css";
 @source "../../../packages/ui/src";
+
+.pay-stage {
+  background: #f5f5f7;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 36px 16px;
+}
+.pay-stage button { cursor: pointer; }
+.pay-back, .pay-language {
+  position: absolute;
+  top: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  align-items: center;
+  color: #5e5e65;
+  border-radius: 24px;
+  height: 42px;
+  font-size: 13px;
+}
+.pay-language { right: 15px; min-width: 64px; }
+.pay-back { left: 15px; width: 42px; }
+.pay-language select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.pay-back:hover, .pay-language:hover { background: var(--group); }
+.pay-language:focus-within { outline: 2px solid var(--accent); }
+.pay-total { margin: 26px 0; display: grid; justify-items: center; gap: 5px; }
+.pay-total > span { font-size: 14px; color: #686870; }
+.pay-total .pay-time { margin-top: 6px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.pay-amount button { letter-spacing: inherit; }
+.pay-amount button svg { display: inline; color: var(--accent); }
+.pay-amount.long { font-size: clamp(24px, 6.5vw, 31px); }
+.pay-caption { margin: 12px 0 25px; color: #66666c; font-size: 13px; line-height: 1.5; }
+.pay-caption strong { color: #35353a; font-weight: 550; }
+.pay-check, .pay-wallet { color: #06c; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 5px; font-size: 14px; }
+.pay-reference { font-size: 11px; margin-top: 12px; color: #74747c; }
+.pay-reference span { font-family: ui-monospace, monospace; }
+.pay-notice { border-radius: 16px; padding: 12px; color: #904508; background: #fff5e4; margin: 18px 0; font-size: 13px; }
+.pay-status { display: grid; justify-items: center; gap: 12px; margin-top: 28px; }
+.pay-status h1, .pay-status h2, .pay-form h2 { color: #1d1d1f; font-weight: 600; font-size: 20px; letter-spacing: -.02em; }
+.pay-status p, .pay-form > div p { color: #63636c; font-size: 14px; }
+.pay-progress { width: 100%; border-radius: 16px; background: var(--group); padding: 14px; }
+.pay-progress div { display: flex; justify-content: space-between; font-size: 13px; }
+.pay-progress progress { width: 100%; height: 6px; accent-color: #06c; }
+.pay-transfer { display: flex; align-items: center; flex-direction: column; }
+.pay-transfer code { font-weight: 500; margin: 14px auto; font-size: 14px; word-break: break-all; max-width: 26ch; line-height: 1.45; }
+.pay-route { display: flex; align-items: center; gap: 7px; font-weight: 500; background: var(--group); padding-inline: 14px; border-radius: 14px; width: 100%; margin-bottom: 16px; }
+.pay-route button { color: #06c; margin-left: auto; font-size: 14px; min-height: 44px; }
+.pay-transfer .pay-caption { margin: 10px 0 0; }
+.pay-form { margin-top: 26px; display: grid; gap: 20px; }
+.pay-form label { text-align: left; font-size: 14px; font-weight: 500; }
+.pay-form input { display: block; width: 100%; padding: 14px; margin-top: 6px; border-radius: 14px; background: var(--group); font-size: 16px; }
+.pay-form input:focus { outline: 2px solid var(--accent); }
+
+@media (max-width: 520px) {
+  .pay-stage { background: white; padding: 0; align-items: flex-start; }
+  .pay-sheet { padding: 36px 20px 24px; box-shadow: none; border-radius: 0; }
+  .pay-total { margin: 30px 0; }
+}
+.pay-stage.embedded { padding: 0; background: white; min-height: 0; }
+.embedded .pay-sheet { box-shadow: none; border-radius: 0; padding: 16px; }
+.embedded .pay-total { margin: 16px 0; }
+.embedded .pay-mark { width: 44px; height: 44px; font-size: 22px; }
+.embedded .pay-language, .embedded .pay-back { top: 12px; }
+.embedded .pay-amount { font-size: 30px; }
+.embedded .pay-reference { margin-top: 2px; }

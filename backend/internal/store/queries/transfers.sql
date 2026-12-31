@@ -67,9 +67,13 @@ WHERE owner_kind = ? AND owner_id = ?
 ORDER BY detected_at DESC;
 
 -- name: ListRecentPendingTransfers :many
-SELECT * FROM pending_transfers
-ORDER BY detected_at DESC
-LIMIT ?;
+SELECT p.* FROM pending_transfers p
+WHERE CAST(sqlc.arg(app_id) AS TEXT) = '' OR EXISTS (
+  SELECT 1 FROM receiver_addresses r
+  WHERE r.id = p.receiver_id AND r.app_id = CAST(sqlc.arg(app_id) AS TEXT)
+)
+ORDER BY p.detected_at DESC
+LIMIT sqlc.arg(limit_n);
 
 -- name: CreateTransfer :exec
 INSERT INTO transfers (

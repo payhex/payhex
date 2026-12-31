@@ -634,6 +634,7 @@ export interface components {
             readonly $schema?: string;
             address: string;
             amount_usd: string;
+            brand_accent: string;
             brand_logo_url?: string;
             brand_name: string;
             chains: components["schemas"]["PublicChainOption"][] | null;
@@ -656,6 +657,7 @@ export interface components {
              */
             readonly $schema?: string;
             amount_usd?: string;
+            brand_accent: string;
             brand_logo_url?: string;
             brand_name: string;
             collect_email: boolean;

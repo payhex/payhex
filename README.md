@@ -132,6 +132,8 @@ Optional production enhancements (zero changes to the core binary):
 
 Use **Compliance** to choose whether to fulfill a closed order or recover late funds to the vault. Recovery requires a manual sweep and leaves fulfillment to the merchant. Disabling a network stops new payments and automatic sweeping while preserving monitoring and manual exit. See [late payments and recovery](docs/INTEGRATION.md).
 
+**Branding upgrade for existing installations.** For a database created by this repository’s `00001_init.sql`, stop the server, take a consistent backup and test `payhex migrate-db --data-dir <restored-directory>` on the restored copy. Verify the copy before upgrading the original directory with the server stopped. The command adds the checkout accent with a graphite default and preserves saved names. Review [checkout branding](docs/INTEGRATION.md#checkout-branding-and-application-scope) before reopening checkout. New installations apply this schema at initialization.
+
 Run `payhex verify-db --data-dir <restored-directory>` against a consistent backup. Compare the application, receiver, transfer and pending batch counts to your inventory. The command never creates or upgrades a database. Configure forwarded client identity only for a controlled proxy as described in [the environment example](.env.example).
 
 ## CLI Reference
@@ -142,6 +144,7 @@ Run `payhex verify-db --data-dir <restored-directory>` against a consistent back
 | `payhex dev` | Start local sandbox mode with demo app, payment link, and transfer simulator |
 | `payhex init-chain` | Zero-Foundry deterministic CREATE2 deployment (`--broadcast`), `deployments.json` & Safe governance JSON generator |
 | `payhex check-config` | Validate `.env`, on-chain `VaultRegistry` owner/impl/executor auth, and DB CREATE2 consistency |
+| `payhex migrate-db --data-dir <directory>` | Apply the checkout branding migration offline to an existing v1 database |
 | `payhex verify-db` | Run offline SQLite integrity check & financial invariant verification |
 | `payhex rekey` | Offline single-transaction rotation of `PAYHEX_ENCRYPTION_KEY` + WAL truncate |
 | `payhex sweep-offline` | Export clean `batchSweep` calldata or `--safe-json` Safe Transaction Builder file |

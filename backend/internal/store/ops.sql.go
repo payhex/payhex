@@ -196,17 +196,26 @@ func (q *Queries) GetAdminSession(ctx context.Context, id string) (AdminSession,
 
 const getOverviewMetrics = `-- name: GetOverviewMetrics :one
 SELECT
-    (SELECT COUNT(*) FROM transfers t1 WHERE t1.status = 'manual_review') AS pending_reviews,
-    (SELECT COUNT(*) FROM transfers t2 WHERE t2.status = 'credited' AND t2.created_at >= ?1) AS today_credited_count,
-    (SELECT CAST(COALESCE(SUM(t3.amount_micro_usd), 0) AS INTEGER) FROM transfers t3 WHERE t3.status = 'credited' AND t3.created_at >= ?1) AS today_credited_micro_usd,
-    (SELECT CAST(COALESCE(SUM(v.amount_micro_usd), 0) AS INTEGER) FROM v_sweepable_clean_transfers v) AS unswept_clean_micro_usd,
-    (SELECT COUNT(*) FROM receiver_addresses r WHERE r.quarantined_at IS NOT NULL) AS quarantined_address_count,
-    (SELECT COUNT(*) FROM webhook_deliveries w WHERE w.status = 'exhausted') AS exhausted_webhooks_count,
-    (SELECT COUNT(*) FROM sweep_batches s WHERE s.status = 'pending' AND s.created_at <= ?2) AS attention_sweeps_count,
-    (SELECT COUNT(*) FROM applications a WHERE a.status = 'active') AS active_apps_count
+    (SELECT COUNT(*) FROM transfers t1 WHERE t1.status = 'manual_review'
+        AND (CAST(?1 AS TEXT) = '' OR t1.app_id = CAST(?1 AS TEXT))) AS pending_reviews,
+    (SELECT COUNT(*) FROM transfers t2 WHERE t2.status = 'credited' AND t2.created_at >= ?2
+        AND (CAST(?1 AS TEXT) = '' OR t2.app_id = CAST(?1 AS TEXT))) AS today_credited_count,
+    (SELECT CAST(COALESCE(SUM(t3.amount_micro_usd), 0) AS INTEGER) FROM transfers t3 WHERE t3.status = 'credited' AND t3.created_at >= ?2
+        AND (CAST(?1 AS TEXT) = '' OR t3.app_id = CAST(?1 AS TEXT))) AS today_credited_micro_usd,
+    (SELECT CAST(COALESCE(SUM(v.amount_micro_usd), 0) AS INTEGER) FROM v_sweepable_clean_transfers v
+        WHERE (CAST(?1 AS TEXT) = '' OR v.app_id = CAST(?1 AS TEXT))) AS unswept_clean_micro_usd,
+    (SELECT COUNT(*) FROM receiver_addresses r WHERE r.quarantined_at IS NOT NULL
+        AND (CAST(?1 AS TEXT) = '' OR r.app_id = CAST(?1 AS TEXT))) AS quarantined_address_count,
+    (SELECT COUNT(*) FROM webhook_deliveries w WHERE w.status = 'exhausted'
+        AND (CAST(?1 AS TEXT) = '' OR w.app_id = CAST(?1 AS TEXT))) AS exhausted_webhooks_count,
+    (SELECT COUNT(*) FROM sweep_batches s WHERE s.status = 'pending' AND s.created_at <= ?3
+        AND (CAST(?1 AS TEXT) = '' OR s.app_id = CAST(?1 AS TEXT))) AS attention_sweeps_count,
+    (SELECT COUNT(*) FROM applications a WHERE a.status = 'active'
+        AND (CAST(?1 AS TEXT) = '' OR a.id = CAST(?1 AS TEXT))) AS active_apps_count
 `
 
 type GetOverviewMetricsParams struct {
+	AppID            string
 	TodayUtc         string
 	StaleSweepBefore string
 }
@@ -223,7 +232,7 @@ type GetOverviewMetricsRow struct {
 }
 
 func (q *Queries) GetOverviewMetrics(ctx context.Context, arg GetOverviewMetricsParams) (GetOverviewMetricsRow, error) {
-	row := q.db.QueryRowContext(ctx, getOverviewMetrics, arg.TodayUtc, arg.StaleSweepBefore)
+	row := q.db.QueryRowContext(ctx, getOverviewMetrics, arg.AppID, arg.TodayUtc, arg.StaleSweepBefore)
 	var i GetOverviewMetricsRow
 	err := row.Scan(
 		&i.PendingReviews,

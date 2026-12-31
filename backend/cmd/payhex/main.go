@@ -54,6 +54,8 @@ func main() {
 		err = cmdInitAdmin(os.Args[2:])
 	case "check-config":
 		err = cmdCheckConfig()
+	case "migrate-db":
+		err = cmdMigrateDB(os.Args[2:])
 	case "verify-db":
 		err = cmdVerifyDB(os.Args[2:])
 	case "rekey":
@@ -84,6 +86,7 @@ Usage:
   payhex init-chain      Zero-Foundry deterministic CREATE2 deployment, deployments.json & Safe governance JSON generator
   payhex init-admin      Generate Argon2id password hash + mandatory 2FA TOTP secret for .env
   payhex check-config    Verify immutable .env config, on-chain contracts, executor auth, and DB consistency
+  payhex migrate-db      Upgrade an existing database offline after backup (--data-dir required)
   payhex verify-db       Run offline SQLite integrity check & financial invariant verification
   payhex rekey           Offline single-tx re-encryption of webhook secrets + WAL truncate
   payhex sweep-offline   Export clean batchSweep calldata JSON for zero-hot-key offline execution
@@ -292,7 +295,8 @@ func seedDevData(ctx context.Context, cfg kit.Config, svc *gateway.Service) {
 	}
 	created, err := svc.CreateApp(ctx, "dev:seed", "127.0.0.1", gateway.CreateAppInput{
 		Name:                   "Demo Store",
-		BrandName:              "PayHex Demo",
+		BrandName:              "Demo Pay",
+		BrandAccent:            "blue",
 		HostedCheckoutEnabled:  true,
 		MinDepositMicroUSD:     1_000_000,
 		OrderToleranceMicroUSD: 10_000,
@@ -315,7 +319,7 @@ func seedDevData(ctx context.Context, cfg kit.Config, svc *gateway.Service) {
 	_, _ = svc.CreatePaymentLink(ctx, "dev:seed", "127.0.0.1", appModel.ID, gateway.CreateLinkInput{
 		Slug:         "pro-plan",
 		Title:        "Pro Subscription (Monthly)",
-		Description:  "Instant settlement via USDT or USDC across 4 EVM networks.",
+		Description:  "Pay with USDT or USDC.",
 		AmountUSD:    "20.00",
 		CollectEmail: true,
 		CollectNote:  true,
@@ -432,6 +436,22 @@ func cmdCheckConfig() error {
 		return err
 	}
 	fmt.Println("[OK] configuration, executor authorization, and CREATE2 consistency verified")
+	return nil
+}
+
+func cmdMigrateDB(args []string) error {
+	fs := flag.NewFlagSet("migrate-db", flag.ContinueOnError)
+	dataDir := fs.String("data-dir", "", "Existing PayHex SQLite directory (stop the server and back up first)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*dataDir) == "" {
+		return fmt.Errorf("usage: payhex migrate-db --data-dir <directory>")
+	}
+	if err := store.MigrateExisting(*dataDir); err != nil {
+		return err
+	}
+	fmt.Println("[OK] database schema is current")
 	return nil
 }
 

@@ -1,2 +1,70 @@
 @import "@payhex/ui/theme.css";
 @source "../../../packages/ui/src";
+
+.console-shell {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", sans-serif;
+}
+.console-shell nav a { min-height: 35px; }
+.console-shell nav a[aria-current] { background: #e6ecf7; box-shadow: none; color: #103b85; }
+.console-shell nav a[aria-current] svg { opacity: 1; color: var(--ph-primary); }
+.console-scope {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px #00000005, 0 0 0 1px var(--ph-border);
+  padding: 9px;
+}
+.console-scope strong { font-weight: 550; }
+.console-scope > span { display: grid; width: 28px; height: 28px; flex: none; border-radius: 8px; background: #edf3ff; color: var(--ph-primary); place-items: center; font-weight: 600; }
+.console-scope select { position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; cursor: pointer; }
+.console-scope:focus-within { outline: 2px solid var(--ph-primary); }
+.brand-settings { display: grid; gap: 10px; border-block: 1px solid var(--ph-border); padding-block: 16px; }
+.brand-settings h3 { font-weight: 600; font-size: 14px; }
+.brand-settings label { color: var(--ph-ink-secondary); font-weight: 500; }
+.brand-settings input { display: block; width: 100%; padding: 8px 12px; border: 1px solid var(--ph-border); border-radius: 8px; margin-top: 4px; color: var(--ph-ink); font-weight: 400; }
+.brand-settings input:focus { outline: 2px solid var(--ph-primary); }
+.brand-swatch { cursor: pointer; color: white; display: grid; place-items: center; width: 27px; height: 27px; margin: 4px; border-radius: 50%; }
+.brand-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px white, 0 0 0 3px #8c919b; }
+.brand-preview { background: #f3f4f7; border-radius: 16px; padding: 12px 16px 20px; }
+.brand-viewport { display: flex; background: #e3e5eb; border-radius: 9px; padding: 2px; }
+.brand-viewport button { cursor: pointer; display: flex; gap: 4px; align-items: center; padding: 5px 10px; border-radius: 7px; }
+.brand-viewport [aria-pressed=true] { background: white; box-shadow: 0 1px 4px #1520371a; }
+.brand-preview .pay-sheet { width: min(100%,350px); margin: auto; padding: 20px; font-size: 12px; border-radius: 22px; }
+.brand-preview[data-mobile=true] .pay-sheet { width: min(100%,260px); padding: 18px 14px; border-radius: 28px; }
+.brand-preview .pay-mark { width: 42px; height: 42px; font-size: 22px; }
+.brand-preview .pay-identity { gap: 5px; }
+.brand-preview .pay-identity h1 { font-size: 15px; }
+.brand-preview .pay-amount { font-size: 28px; margin: 12px auto 15px; }
+.brand-preview .pay-row { min-height: 39px; }
+.brand-preview .pay-action { font-size: 13px; margin-top: 16px; cursor: default; min-height: 37px; }
+
+.console-menu { display: none; }
+@media (max-width: 760px) {
+  .console-shell { flex-direction: column; }
+  .console-shell > aside {
+    position: sticky;
+    z-index: 20;
+    height: auto;
+    max-height: 95svh;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--ph-border);
+    background: #f7f8faef;
+    backdrop-filter: blur(24px);
+  }
+  .console-shell aside[data-expanded=true] { box-shadow: 0 12px 32px #1113181a; }
+  .console-shell aside[data-expanded=false] :is(nav, .console-account) { display: none; }
+  .console-tools { display: flex; gap: 12px; align-items: center; padding: 9px 14px; }
+  .console-tools > * { margin: 0; }
+  .console-menu, .console-tools .console-search { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; box-shadow: none; }
+  .console-tools .console-search svg { width: 20px; height: 20px; color: var(--ph-ink); }
+  .console-title, .console-search kbd, .console-search span > span { display: none; }
+  .console-scope { min-width: 0; flex: 1; padding: 7px; }
+  .console-scope select { font-size: 16px; }
+  .console-shell main > div { padding: 22px 16px; }
+  .console-shell nav a { min-height: 42px; }
+}

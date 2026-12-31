@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/payhex/payhex/backend/internal/kit"
+	"github.com/payhex/payhex/backend/migrations"
+	"github.com/pressly/goose/v3"
 )
 
 func TestOpenWALAndLitestreamPragmasAndAuditTriggers(t *testing.T) {
@@ -377,5 +379,61 @@ func TestReadOnlyDirectoryHintAndWritableRecoveryDir(t *testing.T) {
 	rep, err := ro.VerifyInvariants(t.Context())
 	if err != nil || !rep.Healthy() {
 		t.Fatalf("expected healthy backup invariants: %+v err=%v", rep, err)
+	}
+}
+
+func TestBrandMigrationRequiresExplicitOfflineUpgrade(t *testing.T) {
+	dir := t.TempDir()
+	if err := MigrateExisting(dir); err == nil {
+		t.Fatal("accepted missing database")
+	}
+	path := filepath.Join(dir, "payhex.db")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("created a database")
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO applications
+		(id, app_hash_hex, name, brand_name, api_key_hash, api_key_prefix, webhook_secret_enc, created_at, updated_at)
+		VALUES ('app_old', 'hash', 'Private', 'Merchant Pay', 'key', 'prefix', 'secret', 'now', 'now')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, open := range []func() (*Store, error){
+		func() (*Store, error) { return Open(dir) },
+		func() (*Store, error) { return OpenExisting(dir, OpenOptions{ReadOnly: true}) },
+	} {
+		if st, err := open(); err == nil {
+			st.Close()
+			t.Fatal("old database silently upgraded")
+		} else if !strings.Contains(err.Error(), "migrate-db") {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := MigrateExisting(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := OpenExisting(dir, OpenOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	app, err := st.Read(t.Context()).GetApplicationByID(t.Context(), "app_old")
+	if err != nil || app.BrandAccent != "graphite" || app.BrandName != "Merchant Pay" || app.Name != "Private" || app.WebhookSecretEnc != "secret" {
+		t.Fatalf("failed to preserve application during upgrade: %v", err)
 	}
 }

@@ -1,3 +1,4 @@
+import { useAppScope } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { useSearchParams } from "react-router";
@@ -25,7 +26,7 @@ export function OrdersPage() {
   const qc = useQueryClient();
   const [searchParams] = useSearchParams();
 
-  const [appId, setAppId] = React.useState("");
+  const appId = useAppScope();
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState(() => searchParams.get("q") ?? "");
   const [selected, setSelected] = React.useState<AdminOrderView | null>(null);
@@ -110,20 +111,6 @@ export function OrdersPage() {
             className="h-8 w-full rounded-lg border border-[var(--ph-border)] bg-white pl-8 pr-3 text-xs outline-none focus:border-[var(--ph-primary)]"
           />
         </div>
-        <select
-          value={appId}
-          onChange={(e) => setAppId(e.target.value)}
-          className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
-        >
-          <option value="">
-            {t.colApp}: {t.all}
-          </option>
-          {apps.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}

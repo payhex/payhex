@@ -475,13 +475,22 @@ func (q *Queries) ListPendingTransfersByOwner(ctx context.Context, arg ListPendi
 }
 
 const listRecentPendingTransfers = `-- name: ListRecentPendingTransfers :many
-SELECT id, chain_code, tx_hash, log_index, receiver_id, owner_kind, owner_id, token_symbol, token_contract, from_address, to_address, block_number, confirmations, min_confirmations, raw_amount, amount_micro_usd, detected_at, updated_at FROM pending_transfers
-ORDER BY detected_at DESC
-LIMIT ?
+SELECT p.id, p.chain_code, p.tx_hash, p.log_index, p.receiver_id, p.owner_kind, p.owner_id, p.token_symbol, p.token_contract, p.from_address, p.to_address, p.block_number, p.confirmations, p.min_confirmations, p.raw_amount, p.amount_micro_usd, p.detected_at, p.updated_at FROM pending_transfers p
+WHERE CAST(?1 AS TEXT) = '' OR EXISTS (
+  SELECT 1 FROM receiver_addresses r
+  WHERE r.id = p.receiver_id AND r.app_id = CAST(?1 AS TEXT)
+)
+ORDER BY p.detected_at DESC
+LIMIT ?2
 `
 
-func (q *Queries) ListRecentPendingTransfers(ctx context.Context, limit int64) ([]PendingTransfer, error) {
-	rows, err := q.db.QueryContext(ctx, listRecentPendingTransfers, limit)
+type ListRecentPendingTransfersParams struct {
+	AppID  string
+	LimitN int64
+}
+
+func (q *Queries) ListRecentPendingTransfers(ctx context.Context, arg ListRecentPendingTransfersParams) ([]PendingTransfer, error) {
+	rows, err := q.db.QueryContext(ctx, listRecentPendingTransfers, arg.AppID, arg.LimitN)
 	if err != nil {
 		return nil, err
 	}

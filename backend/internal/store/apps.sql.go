@@ -15,8 +15,8 @@ INSERT INTO applications (
     api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc,
     prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json,
     min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine,
-    status, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', NULL, ?, ?, ?, ?, ?, ?, ?)
+    status, created_at, updated_at, brand_accent
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', NULL, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(CAST(?18 AS TEXT), ''), 'graphite'))
 `
 
 type CreateApplicationParams struct {
@@ -37,6 +37,7 @@ type CreateApplicationParams struct {
 	Status                 string
 	CreatedAt              string
 	UpdatedAt              string
+	BrandAccent            string
 }
 
 func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationParams) error {
@@ -58,12 +59,13 @@ func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationPa
 		arg.Status,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.BrandAccent,
 	)
 	return err
 }
 
 const getApplicationByAPIKeyHash = `-- name: GetApplicationByAPIKeyHash :one
-SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at FROM applications WHERE api_key_hash = ?
+SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at, brand_accent FROM applications WHERE api_key_hash = ?
 `
 
 func (q *Queries) GetApplicationByAPIKeyHash(ctx context.Context, apiKeyHash string) (Application, error) {
@@ -89,12 +91,13 @@ func (q *Queries) GetApplicationByAPIKeyHash(ctx context.Context, apiKeyHash str
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BrandAccent,
 	)
 	return i, err
 }
 
 const getApplicationByID = `-- name: GetApplicationByID :one
-SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at FROM applications WHERE id = ?
+SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at, brand_accent FROM applications WHERE id = ?
 `
 
 func (q *Queries) GetApplicationByID(ctx context.Context, id string) (Application, error) {
@@ -120,6 +123,7 @@ func (q *Queries) GetApplicationByID(ctx context.Context, id string) (Applicatio
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BrandAccent,
 	)
 	return i, err
 }
@@ -160,7 +164,7 @@ func (q *Queries) ListApplicationWebhookSecrets(ctx context.Context) ([]ListAppl
 }
 
 const listApplications = `-- name: ListApplications :many
-SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at FROM applications ORDER BY created_at DESC
+SELECT id, app_hash_hex, name, brand_name, brand_logo_url, hosted_checkout_enabled, api_key_hash, api_key_prefix, webhook_url, webhook_secret_enc, prev_webhook_secret_enc, prev_webhook_secret_expires_at, ip_allowlist_json, min_deposit_micro_usd, order_tolerance_micro_usd, auto_rotate_on_quarantine, status, created_at, updated_at, brand_accent FROM applications ORDER BY created_at DESC
 `
 
 func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
@@ -192,6 +196,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
 			&i.Status,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BrandAccent,
 		); err != nil {
 			return nil, err
 		}
@@ -282,7 +287,7 @@ func (q *Queries) RotateApplicationWebhookSecret(ctx context.Context, arg Rotate
 
 const updateApplication = `-- name: UpdateApplication :exec
 UPDATE applications
-SET name = ?, brand_name = ?, brand_logo_url = ?, hosted_checkout_enabled = ?,
+SET name = ?, brand_name = ?, brand_accent = ?, brand_logo_url = ?, hosted_checkout_enabled = ?,
     webhook_url = ?, ip_allowlist_json = ?, min_deposit_micro_usd = ?,
     order_tolerance_micro_usd = ?, auto_rotate_on_quarantine = ?, status = ?, updated_at = ?
 WHERE id = ?
@@ -291,6 +296,7 @@ WHERE id = ?
 type UpdateApplicationParams struct {
 	Name                   string
 	BrandName              string
+	BrandAccent            string
 	BrandLogoUrl           string
 	HostedCheckoutEnabled  int64
 	WebhookUrl             string
@@ -307,6 +313,7 @@ func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationPa
 	_, err := q.db.ExecContext(ctx, updateApplication,
 		arg.Name,
 		arg.BrandName,
+		arg.BrandAccent,
 		arg.BrandLogoUrl,
 		arg.HostedCheckoutEnabled,
 		arg.WebhookUrl,

@@ -21,7 +21,7 @@ import (
 
 const walAlertThresholdBytes int64 = 64 << 20 // 64 MiB
 
-func (s *Service) Overview(ctx context.Context) (OverviewView, error) {
+func (s *Service) Overview(ctx context.Context, appID string) (OverviewView, error) {
 	settings, err := s.GetSettings(ctx)
 	if err != nil {
 		return OverviewView{}, err
@@ -30,13 +30,14 @@ func (s *Service) Overview(ctx context.Context) (OverviewView, error) {
 	todayUTC := now.Truncate(24 * time.Hour).Format(time.RFC3339)
 	staleSweepBefore := now.Add(-pendingStaleWindow).Format(time.RFC3339)
 	m, err := s.store.Read(ctx).GetOverviewMetrics(ctx, store.GetOverviewMetricsParams{
+		AppID:            appID,
 		TodayUtc:         todayUTC,
 		StaleSweepBefore: staleSweepBefore,
 	})
 	if err != nil {
 		return OverviewView{}, err
 	}
-	quarUnswept, err := s.store.Read(ctx).SumQuarantinedUnsweptMicroUSD(ctx)
+	quarUnswept, err := s.store.Read(ctx).SumQuarantinedUnsweptMicroUSD(ctx, appID)
 	if err != nil {
 		return OverviewView{}, err
 	}

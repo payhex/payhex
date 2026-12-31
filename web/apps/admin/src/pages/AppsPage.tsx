@@ -1,3 +1,5 @@
+import { BrandEditor, brandFields, emptyBrand } from "../components/BrandEditor";
+import { useAppScope, scopeParams } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +36,7 @@ interface RevealedSecret {
 }
 
 export function AppsPage() {
+  const appId = useAppScope();
   const { t } = useAdminI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -45,7 +48,7 @@ export function AppsPage() {
 
   // Create form state
   const [cName, setCName] = React.useState("");
-  const [cBrand, setCBrand] = React.useState("");
+  const [cBrand, setCBrand] = React.useState(emptyBrand);
   const [cWebhook, setCWebhook] = React.useState("");
   const [cMinDep, setCMinDep] = React.useState("5.00");
   const [cTolerance, setCTolerance] = React.useState("0.01");
@@ -54,8 +57,7 @@ export function AppsPage() {
 
   // Edit drawer state
   const [eName, setEName] = React.useState("");
-  const [eBrand, setEBrand] = React.useState("");
-  const [eLogo, setELogo] = React.useState("");
+  const [eBrand, setEBrand] = React.useState(emptyBrand);
   const [eWebhook, setEWebhook] = React.useState("");
   const [eMinDep, setEMinDep] = React.useState("5.00");
   const [eTolerance, setETolerance] = React.useState("0.01");
@@ -70,8 +72,8 @@ export function AppsPage() {
   });
 
   const overviewQ = useQuery({
-    queryKey: ["admin-overview"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/overview")),
+    queryKey: ["admin-overview", appId],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/overview", scopeParams(appId))),
   });
 
   const appVaultsQ = useQuery({
@@ -89,8 +91,7 @@ export function AppsPage() {
     setEditing(a);
     setTestResult(null);
     setEName(a.name);
-    setEBrand(a.brand_name);
-    setELogo(a.brand_logo_url ?? "");
+    setEBrand({ brand_name: a.brand_name, brand_logo_url: a.brand_logo_url, brand_accent: a.brand_accent });
     setEWebhook(a.webhook_url);
     setEMinDep(a.min_deposit_usd);
     setETolerance(a.order_tolerance_usd);
@@ -109,7 +110,7 @@ export function AppsPage() {
         await adminApi.POST("/admin/v1/apps", {
           body: {
             name: cName.trim(),
-            brand_name: cBrand.trim() || cName.trim(),
+            ...brandFields(cBrand, t.brandInvalid),
             webhook_url: cWebhook.trim() || undefined,
             min_deposit_micro_usd: minMicro,
             order_tolerance_micro_usd: tolMicro,
@@ -122,7 +123,7 @@ export function AppsPage() {
     onSuccess: (created) => {
       setCreateOpen(false);
       setCName("");
-      setCBrand("");
+      setCBrand(emptyBrand);
       setCWebhook("");
       setRevealed({
         title: created.app.name,
@@ -150,8 +151,7 @@ export function AppsPage() {
           params: { path: { id: editing.id } },
           body: {
             name: eName.trim(),
-            brand_name: eBrand.trim(),
-            brand_logo_url: eLogo.trim(),
+            ...brandFields(eBrand, t.brandInvalid),
             webhook_url: eWebhook.trim(),
             min_deposit_micro_usd: minMicro,
             order_tolerance_micro_usd: tolMicro,
@@ -223,7 +223,7 @@ export function AppsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[var(--ph-ink)]">{t.appsTitle}</h1>
-          <p className="mt-0.5 text-[13px] text-[var(--ph-ink-muted)]">{t.appsSub}</p>
+          <p className="mt-0.5 text-[13px] text-[var(--ph-ink-muted)]">{t.appsSub} {appId && t.scopeHelp}</p>
         </div>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <Plus className="h-3.5 w-3.5" />
@@ -300,7 +300,8 @@ export function AppsPage() {
                     className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/70"
                   >
                     <td className="px-5 py-3">
-                      <div className="font-medium text-[var(--ph-ink)]">{a.name}</div>
+                      <button type="button" className="cursor-pointer font-medium text-[var(--ph-ink)] hover:underline"
+                        onClick={e => { e.stopPropagation(); openEditor(a); }}>{a.name}</button>
                       <div className="font-mono-num text-[11px] text-[var(--ph-ink-faint)]">{a.id}</div>
                     </td>
                     <td className="px-4 py-3 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
@@ -318,6 +319,7 @@ export function AppsPage() {
                       <MoneyAmount micro={a.min_deposit_micro_usd} className="text-xs font-medium" />
                     </td>
                     <td className="px-4 py-3">
+                      {a.hosted_checkout_enabled && <div className="mb-1 max-w-44 truncate font-medium">{a.brand_name || t.brandNeutral}</div>}
                       <Badge tone={a.hosted_checkout_enabled ? "info" : "neutral"}>
                         {a.hosted_checkout_enabled ? t.hostedBadge : t.headlessBadge}
                       </Badge>
@@ -335,6 +337,7 @@ export function AppsPage() {
 
       {/* Edit Application Drawer */}
       <Drawer
+        width="w-[min(94vw,540px)]"
         open={Boolean(editing)}
         onOpenChange={(o) => !o && setEditing(null)}
         title={editing?.name ?? t.appConfigTitle}
@@ -374,25 +377,7 @@ export function AppsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.brandName}</label>
-                <input
-                  value={eBrand}
-                  onChange={(e) => setEBrand(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 text-xs outline-none focus:border-[var(--ph-primary)]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.brandLogo}</label>
-                <input
-                  value={eLogo}
-                  onChange={(e) => setELogo(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 text-xs outline-none focus:border-[var(--ph-primary)]"
-                />
-              </div>
-            </div>
+            <BrandEditor brand={eBrand} onChange={setEBrand} />
 
             <div>
               <div className="mb-1 flex items-center justify-between">
@@ -558,7 +543,7 @@ export function AppsPage() {
           }}
           className="space-y-3.5 text-xs"
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div>
             <div>
               <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.appName}</label>
               <input
@@ -569,16 +554,8 @@ export function AppsPage() {
                 className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 outline-none focus:border-[var(--ph-primary)]"
               />
             </div>
-            <div>
-              <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.brandName}</label>
-              <input
-                value={cBrand}
-                onChange={(e) => setCBrand(e.target.value)}
-                placeholder="Acme Pay"
-                className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 outline-none focus:border-[var(--ph-primary)]"
-              />
-            </div>
           </div>
+          <BrandEditor brand={cBrand} onChange={setCBrand} />
           <div>
             <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.webhookUrl}</label>
             <input

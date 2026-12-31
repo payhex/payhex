@@ -1012,6 +1012,9 @@
           "amount_usd": {
             "type": "string"
           },
+          "brand_accent": {
+            "type": "string"
+          },
           "brand_logo_url": {
             "type": "string"
           },
@@ -1068,6 +1071,7 @@
           "simulation",
           "order_id",
           "brand_name",
+          "brand_accent",
           "status",
           "expired",
           "address",
@@ -1093,6 +1097,9 @@
             "type": "string"
           },
           "amount_usd": {
+            "type": "string"
+          },
+          "brand_accent": {
             "type": "string"
           },
           "brand_logo_url": {
@@ -1127,6 +1134,7 @@
           "simulation",
           "slug",
           "brand_name",
+          "brand_accent",
           "title",
           "fixed_amount",
           "collect_email",

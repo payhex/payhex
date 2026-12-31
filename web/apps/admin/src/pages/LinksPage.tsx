@@ -1,3 +1,4 @@
+import { useAppScope, scopeParams } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,8 @@ export function LinksPage() {
   const qc = useQueryClient();
 
   const [createOpen, setCreateOpen] = React.useState(false);
-  const [appId, setAppId] = React.useState("");
+  const scope = useAppScope();
+  const [appId, setAppId] = React.useState(scope);
   const [slug, setSlug] = React.useState("");
   const [title, setTitle] = React.useState("");
   const [desc, setDesc] = React.useState("");
@@ -46,8 +48,8 @@ export function LinksPage() {
   }, [apps, appId]);
 
   const linksQ = useQuery({
-    queryKey: ["admin-links"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/payment-links")).data ?? [],
+    queryKey: ["admin-links", scope],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/payment-links", scopeParams(scope))).data ?? [],
   });
 
   const createMut = useMutation({
@@ -184,6 +186,7 @@ export function LinksPage() {
             <label className="mb-1 block font-medium text-[var(--ph-ink-secondary)]">{t.colApp}</label>
             <select
               value={appId}
+              disabled={Boolean(scope)}
               onChange={(e) => setAppId(e.target.value)}
               required
               className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 outline-none focus:border-[var(--ph-primary)]"

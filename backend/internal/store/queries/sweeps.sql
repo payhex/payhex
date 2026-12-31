@@ -115,7 +115,8 @@ FROM transfers t
 JOIN receiver_addresses r ON r.id = t.receiver_id
 WHERE t.sweep_batch_id IS NULL
   AND t.status IN ('credited', 'below_minimum', 'manual_review','treasury_only')
-  AND r.quarantined_at IS NOT NULL;
+  AND r.quarantined_at IS NOT NULL
+  AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR t.app_id = CAST(sqlc.arg(app_id) AS TEXT));
 
 -- name: CreateSweepBatch :exec
 INSERT INTO sweep_batches (
@@ -133,7 +134,8 @@ WHERE chain_code = ? AND tx_hash = ?;
 
 -- name: ListSweepBatches :many
 SELECT * FROM sweep_batches
-WHERE (CAST(sqlc.arg(chain_code) AS TEXT) = '' OR chain_code = CAST(sqlc.arg(chain_code) AS TEXT))
+WHERE (CAST(sqlc.arg(app_id) AS TEXT) = '' OR app_id = CAST(sqlc.arg(app_id) AS TEXT))
+  AND (CAST(sqlc.arg(chain_code) AS TEXT) = '' OR chain_code = CAST(sqlc.arg(chain_code) AS TEXT))
   AND (CAST(sqlc.arg(status) AS TEXT) = '' OR status = CAST(sqlc.arg(status) AS TEXT))
 ORDER BY created_at DESC
 LIMIT sqlc.arg(limit_n);

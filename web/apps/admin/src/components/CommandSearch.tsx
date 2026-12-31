@@ -1,3 +1,4 @@
+import { useAppScope } from "../lib/scope";
 import { QueryFailure } from "./QueryFailure";
 import React from "react";
 import { useNavigate } from "react-router";
@@ -10,6 +11,7 @@ import { useAdminI18n } from "../lib/i18n";
 import { StatusBadge } from "./StatusBadge";
 
 export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const appId = useAppScope();
   const navigate = useNavigate();
   const { t } = useAdminI18n();
   const [raw, setRaw] = React.useState("");
@@ -28,12 +30,12 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   }, [open]);
 
   const searchQ = useQuery({
-    queryKey: ["admin-search", debounced],
+    queryKey: ["admin-search", appId, debounced],
     enabled: open && debounced.length >= 2,
     queryFn: async () =>
       unwrap(
         await adminApi.GET("/admin/v1/search", {
-          params: { query: { q: debounced } },
+          params: { query: { app_id: appId || undefined, q: debounced } },
         }),
       ),
   });

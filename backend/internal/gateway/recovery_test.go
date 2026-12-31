@@ -1062,7 +1062,7 @@ func TestAutoSweepSplitBudget40And160MismatchedAnd20(t *testing.T) {
 	if r.broadcasts != 1 {
 		t.Fatalf("tick 2 failed to batch $40 + $20 across 160 mismatches: broadcasts=%d lookups=%d", r.broadcasts, r.lookups)
 	}
-	batches, err := c.ListSweepBatches(ctx, "bsc", "", 10)
+	batches, err := c.ListSweepBatches(ctx, "", "bsc", "", 10)
 	requireSuccess(t, err)
 	if len(batches) != 1 || batches[0].TotalMicroUSD != 60_000_000 || batches[0].ItemCount != 2 {
 		t.Fatalf("unexpected batch: %+v", batches)
@@ -1137,7 +1137,7 @@ func TestAutoSweepHighValueNotStarvedByMicroReceivers(t *testing.T) {
 	if r.broadcasts != 1 {
 		t.Fatalf("high-value receivers starved by micro receivers: broadcasts=%d", r.broadcasts)
 	}
-	batches, err := c.ListSweepBatches(ctx, "bsc", "", 10)
+	batches, err := c.ListSweepBatches(ctx, "", "bsc", "", 10)
 	requireSuccess(t, err)
 	if len(batches) != 1 || batches[0].TotalMicroUSD < 60_000_000 {
 		t.Fatalf("expected >= $60 batch including both $30 receivers, got %+v", batches)

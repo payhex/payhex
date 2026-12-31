@@ -32,6 +32,7 @@ type Application struct {
 	Status                     string
 	CreatedAt                  string
 	UpdatedAt                  string
+	BrandAccent                string
 }
 
 type AuditLog struct {

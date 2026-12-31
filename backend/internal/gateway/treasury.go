@@ -23,13 +23,16 @@ const (
 	pendingStaleWindow = 5 * time.Minute
 )
 
-func (s *Service) SweepSummary(ctx context.Context) (SweepSummaryView, error) {
+func (s *Service) SweepSummary(ctx context.Context, appID string) (SweepSummaryView, error) {
 	rows, err := s.store.Read(ctx).SummarizeSweepableGroups(ctx, 0)
 	if err != nil {
 		return SweepSummaryView{}, err
 	}
 	groups := make([]SweepSummaryGroup, 0, len(rows))
 	for _, r := range rows {
+		if appID != "" && r.AppID != appID {
+			continue
+		}
 		groups = append(groups, SweepSummaryGroup{
 			IncludesRecovery: r.IncludesRecovery != 0,
 			AppID:            r.AppID,
@@ -44,7 +47,7 @@ func (s *Service) SweepSummary(ctx context.Context) (SweepSummaryView, error) {
 			OldestCreatedAt:  r.OldestCreatedAt,
 		})
 	}
-	quar, err := s.store.Read(ctx).SumQuarantinedUnsweptMicroUSD(ctx)
+	quar, err := s.store.Read(ctx).SumQuarantinedUnsweptMicroUSD(ctx, appID)
 	if err != nil {
 		return SweepSummaryView{}, err
 	}
@@ -496,11 +499,12 @@ func toSweepBatchView(b store.SweepBatch) SweepBatchView {
 	}
 }
 
-func (s *Service) ListSweepBatches(ctx context.Context, chainCode, status string, limit int) ([]SweepBatchView, error) {
+func (s *Service) ListSweepBatches(ctx context.Context, appID string, chainCode, status string, limit int) ([]SweepBatchView, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	rows, err := s.store.Read(ctx).ListSweepBatches(ctx, store.ListSweepBatchesParams{
+		AppID:     appID,
 		ChainCode: strings.ToLower(strings.TrimSpace(chainCode)),
 		Status:    strings.ToLower(strings.TrimSpace(status)),
 		LimitN:    int64(limit),

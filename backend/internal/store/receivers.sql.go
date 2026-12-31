@@ -11,10 +11,11 @@ import (
 
 const countQuarantinedReceivers = `-- name: CountQuarantinedReceivers :one
 SELECT COUNT(*) FROM receiver_addresses WHERE quarantined_at IS NOT NULL
+  AND (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))
 `
 
-func (q *Queries) CountQuarantinedReceivers(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countQuarantinedReceivers)
+func (q *Queries) CountQuarantinedReceivers(ctx context.Context, appID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countQuarantinedReceivers, appID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -186,12 +187,14 @@ SELECT r.id, r.app_id, r.owner_kind, r.owner_id, r.salt_hex, r.address, r.retire
 FROM receiver_addresses r
 JOIN applications a ON a.id = r.app_id
 WHERE r.quarantined_at IS NOT NULL
-  AND (CAST(?1 AS TEXT) = '' OR (r.quarantined_at, r.id) < (?1, ?2))
+  AND (CAST(?1 AS TEXT) = '' OR r.app_id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR (r.quarantined_at, r.id) < (?2, ?3))
 ORDER BY r.quarantined_at DESC, r.id DESC
-LIMIT ?3
+LIMIT ?4
 `
 
 type ListQuarantinedReceiversParams struct {
+	AppID      string
 	CursorTime string
 	CursorID   *string
 	LimitN     int64
@@ -215,7 +218,12 @@ type ListQuarantinedReceiversRow struct {
 }
 
 func (q *Queries) ListQuarantinedReceivers(ctx context.Context, arg ListQuarantinedReceiversParams) ([]ListQuarantinedReceiversRow, error) {
-	rows, err := q.db.QueryContext(ctx, listQuarantinedReceivers, arg.CursorTime, arg.CursorID, arg.LimitN)
+	rows, err := q.db.QueryContext(ctx, listQuarantinedReceivers,
+		arg.AppID,
+		arg.CursorTime,
+		arg.CursorID,
+		arg.LimitN,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -1,3 +1,4 @@
+import { useAppScope, scopeParams } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { Link, useSearchParams } from "react-router";
@@ -29,7 +30,7 @@ import { StatusBadge } from "../components/StatusBadge";
 export function TransfersPage() {
   const { t, locale, formatReason } = useAdminI18n();
   const [searchParams] = useSearchParams();
-  const [appId, setAppId] = React.useState("");
+  const appId = useAppScope();
   const [chain, setChain] = React.useState("");
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState(() => searchParams.get("q") ?? "");
@@ -51,8 +52,8 @@ export function TransfersPage() {
   );
 
   const pendingQ = useQuery({
-    queryKey: ["admin-pending-transfers"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/transfers/pending")).data ?? [],
+    queryKey: ["admin-pending-transfers", appId],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/transfers/pending", scopeParams(appId))).data ?? [],
     refetchInterval: 10_000,
   });
 
@@ -137,20 +138,6 @@ export function TransfersPage() {
             className="h-8 w-full rounded-lg border border-[var(--ph-border)] bg-white pl-8 pr-3 text-xs outline-none focus:border-[var(--ph-primary)]"
           />
         </div>
-        <select
-          value={appId}
-          onChange={(e) => setAppId(e.target.value)}
-          className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs text-[var(--ph-ink)] outline-none focus:border-[var(--ph-primary)]"
-        >
-          <option value="">
-            {t.colApp}: {t.all}
-          </option>
-          {apps.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
         <select
           value={chain}
           onChange={(e) => setChain(e.target.value)}

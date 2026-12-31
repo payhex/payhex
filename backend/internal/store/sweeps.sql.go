@@ -411,20 +411,27 @@ func (q *Queries) ListPendingSweepBatches(ctx context.Context) ([]SweepBatch, er
 
 const listSweepBatches = `-- name: ListSweepBatches :many
 SELECT id, app_id, chain_code, token_symbol, token_contract, vault_address, mode, tx_hash, original_tx_hash, block_number, block_hash, void_reason, nonce, sender_address, total_micro_usd, item_count, status, error_summary, created_at, updated_at FROM sweep_batches
-WHERE (CAST(?1 AS TEXT) = '' OR chain_code = CAST(?1 AS TEXT))
-  AND (CAST(?2 AS TEXT) = '' OR status = CAST(?2 AS TEXT))
+WHERE (CAST(?1 AS TEXT) = '' OR app_id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR chain_code = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS TEXT) = '' OR status = CAST(?3 AS TEXT))
 ORDER BY created_at DESC
-LIMIT ?3
+LIMIT ?4
 `
 
 type ListSweepBatchesParams struct {
+	AppID     string
 	ChainCode string
 	Status    string
 	LimitN    int64
 }
 
 func (q *Queries) ListSweepBatches(ctx context.Context, arg ListSweepBatchesParams) ([]SweepBatch, error) {
-	rows, err := q.db.QueryContext(ctx, listSweepBatches, arg.ChainCode, arg.Status, arg.LimitN)
+	rows, err := q.db.QueryContext(ctx, listSweepBatches,
+		arg.AppID,
+		arg.ChainCode,
+		arg.Status,
+		arg.LimitN,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -795,10 +802,11 @@ JOIN receiver_addresses r ON r.id = t.receiver_id
 WHERE t.sweep_batch_id IS NULL
   AND t.status IN ('credited', 'below_minimum', 'manual_review','treasury_only')
   AND r.quarantined_at IS NOT NULL
+  AND (CAST(?1 AS TEXT) = '' OR t.app_id = CAST(?1 AS TEXT))
 `
 
-func (q *Queries) SumQuarantinedUnsweptMicroUSD(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, sumQuarantinedUnsweptMicroUSD)
+func (q *Queries) SumQuarantinedUnsweptMicroUSD(ctx context.Context, appID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumQuarantinedUnsweptMicroUSD, appID)
 	var total_micro_usd int64
 	err := row.Scan(&total_micro_usd)
 	return total_micro_usd, err

@@ -199,19 +199,19 @@ type QuarantinePage struct {
 	NextCursor string                    `json:"next_cursor,omitempty"`
 }
 
-func (s *Service) ListQuarantinedReceivers(ctx context.Context, cursor string, limit int) (QuarantinePage, error) {
+func (s *Service) ListQuarantinedReceivers(ctx context.Context, appID string, cursor string, limit int) (QuarantinePage, error) {
 	var page QuarantinePage
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
 	at, id, _ := store.DecodeCursor(cursor)
 	q := s.store.Read(ctx)
-	total, err := q.CountQuarantinedReceivers(ctx)
+	total, err := q.CountQuarantinedReceivers(ctx, appID)
 	if err != nil {
 		return page, err
 	}
 	page.Total = total
-	rows, err := q.ListQuarantinedReceivers(ctx, store.ListQuarantinedReceiversParams{CursorTime: at, CursorID: &id, LimitN: int64(limit + 1)})
+	rows, err := q.ListQuarantinedReceivers(ctx, store.ListQuarantinedReceiversParams{AppID: appID, CursorTime: at, CursorID: &id, LimitN: int64(limit + 1)})
 	if err != nil {
 		return page, err
 	}

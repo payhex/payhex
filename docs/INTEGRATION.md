@@ -377,9 +377,19 @@ Render payment instructions only while `status` is `open`, `expires_at` is in th
 
 `POST /public/v1/checkout/{token}/check-tx` accepts `chain` and `tx_hash`. It only matches the order bound to that token and returns the buyer checkout view. It cannot be used to look up other deposits or internal review data.
 
+### Checkout branding and application scope
+
+Open **Applications & Keys** and choose an application. The internal application name stays in the console. Set the full customer-facing `brand_name`, for example `Acme Pay`. A blank name displays the localized “Checkout” label. The gateway never adds a suffix. Older instances may already have copied the application name into this field. Review saved names before rollout.
+
+The optional `brand_logo_url` must point to a public HTTPS image without embedded credentials. Host a square image on a domain you control. Without a usable logo the page displays the brand initial or a wallet icon. Choose `graphite` (default), `blue` or `indigo` for `brand_accent`. Both the order page and payment links use the current application branding. A missing or inaccessible order has a neutral error page.
+
+The console application selector filters financial metrics, payment activity, review queues, treasury reports, webhook history, search and transfer CSVs. It does not change permissions, chain health, application management, system settings or the public origin. A headless integration controls its own name and appearance.
+
 ### Optional Hosted Checkout & Embeddable Iframe
 
-Redirect buyers directly to `checkout_url`, or embed the borderless card inside your checkout modal with `?embed=1`:
+Use `?lang=en`, `?lang=zh-CN` or `?lang=zh-TW` to set the initial language. A link carries the selected language and embed mode into the order. Embedded orders wait for an explicit return action after payment. Standalone orders with a return URL redirect after three seconds.
+
+Redirect buyers directly to `checkout_url` or embed it using `?embed=1`.
 
 ```html
 <iframe

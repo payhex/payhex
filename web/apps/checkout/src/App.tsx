@@ -1,19 +1,31 @@
 import React from "react";
-import { BrowserRouter, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Check, CheckCircle2, Clock, Copy, ExternalLink, Search, ShieldCheck, Wallet } from "lucide-react";
 import {
-  Badge,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  CircleAlert,
+  Clock,
+  Copy,
+  Globe2,
+  LoaderCircle,
+  Wallet,
+  WifiOff,
+} from "lucide-react";
+import {
   Button,
-  Card,
   ChainIcon,
+  CheckoutIdentity,
+  CheckoutRow,
   Modal,
-  MoneyAmount,
-  PayHexMark,
   QrCode,
   TokenIcon,
   cn,
   copyToClipboard,
+  logoSource,
+  type CheckoutBrand,
 } from "@payhex/ui";
 import { createPublicClient, shortHash } from "@payhex/shared";
 import { type Locale, detectInitialLocale, useDict } from "./i18n";
@@ -50,73 +62,113 @@ function formatCountdown(msLeft: number): string {
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-function LangSwitcher({ locale, setLocale }: { locale: Locale; setLocale: (l: Locale) => void }) {
+type LanguageProps = { locale: Locale; setLocale: (l: Locale) => void };
+
+function Sheet({
+  locale,
+  setLocale,
+  brand,
+  embed,
+  children,
+  back,
+}: LanguageProps & {
+  brand: CheckoutBrand & { simulation: boolean };
+  embed: boolean;
+  children: React.ReactNode;
+  back?: () => void;
+}) {
+  const t = useDict(locale);
+  const [icon, setIcon] = React.useState("");
+  const title = brand.brand_name.trim() || t.checkout;
+  const src = logoSource(brand.brand_logo_url);
+  React.useEffect(() => {
+    document.title = title;
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    const letter = Array.from(title)[0];
+    const safe = /^[\p{L}\p{N}]$/u.test(letter) ? letter.toUpperCase() : "•";
+    const color = brand.brand_accent === "blue" ? "#06c" : brand.brand_accent === "indigo" ? "#5450ca" : "#191a1e";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect fill="${color}" width="32" height="32" rx="8"/><text x="16" y="23" text-anchor="middle" font-family="sans-serif" font-size="20" fill="white">${safe}</text></svg>`;
+    link.href = icon && src === icon ? icon : `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    return () => {
+      document.title = t.checkout;
+      link.href = "data:,";
+    };
+  }, [icon, src, title, brand.brand_accent, t.checkout]);
   return (
-    <div className="inline-flex rounded-lg border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-0.5 text-[11px]">
-      {(["en", "zh-CN", "zh-TW"] as Locale[]).map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => setLocale(l)}
-          className={cn(
-            "rounded-md px-2 py-0.5 font-medium cursor-pointer transition-colors",
-            locale === l
-              ? "bg-white text-[var(--ph-ink)] shadow-xs"
-              : "text-[var(--ph-ink-muted)] hover:text-[var(--ph-ink)]",
+    <main className={cn("pay-stage", embed && "embedded")}>
+      <section className="pay-sheet" data-accent={brand.brand_accent}>
+        {back && (
+          <button type="button" className="pay-back" aria-label={t.change} onClick={back}>
+            <ChevronLeft size={22} />
+          </button>
+        )}
+        <label className="pay-language">
+          <Globe2 size={16} />
+          {locale === "en" ? "EN" : locale === "zh-CN" ? "简" : "繁"}
+          <select value={locale} aria-label={t.language} onChange={(e) => setLocale(e.target.value as Locale)}>
+            <option value="en">English</option>
+            <option value="zh-CN">简体中文</option>
+            <option value="zh-TW">繁體中文</option>
+          </select>
+        </label>
+        <CheckoutIdentity brand={brand} fallback={t.checkout} onLogo={setIcon} />
+        {brand.simulation && (
+          <p className="pay-notice" role="alert">
+            {t.simulation}
+          </p>
+        )}
+        {children}
+      </section>
+    </main>
+  );
+}
+
+function Placeholder({
+  locale,
+  loading,
+  missing,
+  retry,
+  busy,
+  embed,
+}: {
+  locale: Locale;
+  loading?: boolean;
+  missing?: boolean;
+  retry?: () => void;
+  busy?: boolean;
+  embed?: boolean;
+}) {
+  const t = useDict(locale);
+  return (
+    <main className={cn("pay-stage", embed && "embedded")}>
+      {loading ? (
+        <LoaderCircle className="animate-spin" role="status" aria-label={t.checkout} />
+      ) : (
+        <section role="alert" className="pay-sheet pay-status">
+          <CircleAlert size={40} />
+          <h1>{missing ? t.notFound : t.unavailableTitle}</h1>
+          {!missing && (
+            <>
+              <p>{t.unavailableSub}</p>
+              <button className="pay-action" disabled={busy} onClick={retry}>
+                {t.retry}
+              </button>
+            </>
           )}
-        >
-          {l === "en" ? "EN" : l === "zh-CN" ? "简" : "繁"}
-        </button>
-      ))}
-    </div>
+        </section>
+      )}
+    </main>
   );
 }
 
-function StepProgress({ step, labels }: { step: 1 | 2 | 3; labels: [string, string, string] }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-[var(--ph-border)] bg-[var(--ph-surface)] px-5 py-2.5">
-      {labels.map((label, idx) => {
-        const num = (idx + 1) as 1 | 2 | 3;
-        const done = step > num || (step === 3 && num === 3);
-        const current = step === num && step !== 3;
-        return (
-          <React.Fragment key={label}>
-            <div className="flex items-center gap-1.5">
-              <span
-                className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold font-mono-num",
-                  done && "bg-[var(--ph-ok-dot)] text-white",
-                  current && "bg-[var(--ph-ink)] text-white",
-                  !done && !current && "border border-[var(--ph-border-strong)] text-[var(--ph-ink-muted)]",
-                )}
-              >
-                {done ? <Check className="h-2.5 w-2.5" /> : num}
-              </span>
-              <span
-                className={cn(
-                  "text-[11px] font-medium whitespace-nowrap",
-                  done || current ? "text-[var(--ph-ink)]" : "text-[var(--ph-ink-muted)]",
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            {idx < 2 && (
-              <div className={cn("h-px flex-1", step > num ? "bg-[var(--ph-ok-dot)]" : "bg-[var(--ph-border)]")} />
-            )}
-          </React.Fragment>
-        );
-      })}
-    </div>
-  );
-}
-
-function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Locale) => void }) {
+function CheckoutPage({ locale, setLocale }: LanguageProps) {
   const { token = "" } = useParams();
   const [searchParams] = useSearchParams();
   const embed = searchParams.get("embed") === "1";
   const t = useDict(locale);
 
+  const [confirmedRoute, setConfirmedRoute] = React.useState("");
   const [selectedChain, setSelectedChain] = React.useState<string>("");
   const [selectedToken, setSelectedToken] = React.useState<string>("");
   const [txModalOpen, setTxModalOpen] = React.useState(false);
@@ -126,6 +178,7 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
   const [checking, setChecking] = React.useState(false);
   const [copiedAmt, setCopiedAmt] = React.useState(false);
   const [copiedAddr, setCopiedAddr] = React.useState(false);
+  const [copyError, setCopyError] = React.useState(false);
   const [nowMs, setNowMs] = React.useState<number>(() => Date.now());
 
   const query = useQuery({
@@ -147,17 +200,10 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
   const checkout = query.data;
 
   React.useEffect(() => {
-    if (!checkout || checkout.status !== "open") return;
+    if (checkout?.status !== "open") return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [checkout?.status]);
-
-  React.useEffect(() => {
-    if (!checkout?.chains?.length || selectedChain) return;
-    const rec = checkout.chains.find((c) => c.recommended) ?? checkout.chains[0];
-    setSelectedChain(rec.code);
-    if (rec.tokens?.[0]) setSelectedToken(rec.tokens[0].symbol);
-  }, [checkout, selectedChain]);
 
   React.useEffect(() => {
     if (checkout?.status === "paid" && checkout.redirect_url && !embed) {
@@ -168,33 +214,23 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
     }
   }, [checkout?.status, checkout?.redirect_url, embed]);
 
-  if (query.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--ph-ink)] border-t-transparent" />
-      </div>
-    );
-  }
   if (!checkout) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <Card className="w-full max-w-sm p-8 text-center">
-          {query.error?.message === "not_found" ? (
-            <p className="text-sm text-[var(--ph-ink-muted)]">{t.notFound}</p>
-          ) : (
-            <div role="alert" className="space-y-3">
-              <h1 className="text-lg font-semibold">{t.unavailableTitle}</h1>
-              <p className="text-sm text-[var(--ph-ink-muted)]">{t.unavailableSub}</p>
-              <Button variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>{t.retry}</Button>
-            </div>
-          )}
-        </Card>
-      </div>
+      <Placeholder
+        locale={locale}
+        embed={embed}
+        loading={query.isLoading}
+        missing={query.error?.message === "not_found"}
+        busy={query.isFetching}
+        retry={() => query.refetch()}
+      />
     );
   }
 
   const refreshFailed = query.isError;
-  const activeChain = checkout.chains?.find((c) => c.code === selectedChain) ?? checkout.chains?.[0];
+  const available = checkout.chains?.filter((c) => c.tokens?.length) ?? [];
+  const activeChain =
+    available.find((c) => c.code === selectedChain) ?? available.find((c) => c.recommended) ?? available[0];
   const activeTokens = activeChain?.tokens ?? [];
   const activeTokenObj = activeTokens.find((tk) => tk.symbol === selectedToken) ?? activeTokens[0];
   const activeSym = activeTokenObj?.symbol ?? "USDT";
@@ -208,10 +244,10 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
     !refreshFailed &&
     checkout.status === "open" &&
     !isExpired &&
+    Number(checkout.remaining_usd) > 0 &&
     !hasPending &&
     Boolean(checkout.address && activeChain && activeTokenObj);
-  const currentStep: 1 | 2 | 3 = checkout.status === "paid" ? 3 : hasPending ? 2 : activeChain ? 2 : 1;
-
+  const routeKey = [activeChain?.code, activeSym, checkout.address, checkout.remaining_usd].join("/");
   const payURI =
     canPay && !checkout.simulation && activeChain && activeTokenObj && checkout.address
       ? buildWalletPayURI(
@@ -225,7 +261,9 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
 
   async function onCopyAmount() {
     if (!checkout) return;
-    if (await copyToClipboard(checkout.remaining_usd)) {
+    const ok = await copyToClipboard(checkout.remaining_usd);
+    setCopyError(!ok);
+    if (ok) {
       setCopiedAmt(true);
       window.setTimeout(() => setCopiedAmt(false), 1500);
     }
@@ -233,7 +271,9 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
 
   async function onCopyAddress() {
     if (!checkout?.address) return;
-    if (await copyToClipboard(checkout.address)) {
+    const ok = await copyToClipboard(checkout.address);
+    setCopyError(!ok);
+    if (ok) {
       setCopiedAddr(true);
       window.setTimeout(() => setCopiedAddr(false), 1500);
     }
@@ -263,339 +303,208 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
     }
   }
 
+  const isPaid = checkout.status === "paid";
+  const showTransfer = canPay && confirmedRoute === routeKey;
+  const amount = isPaid ? checkout.paid_usd : canPay ? checkout.remaining_usd : checkout.amount_usd;
+  const network = activeChain?.code === "bsc" ? "BSC (BEP20)" : (activeChain?.display_name ?? "");
   return (
-    <div
-      className={cn("min-h-screen flex flex-col items-center justify-center", embed ? "bg-white p-1" : "p-4 sm:p-6")}
+    <Sheet
+      locale={locale}
+      setLocale={setLocale}
+      brand={checkout}
+      embed={embed}
+      back={showTransfer ? () => setConfirmedRoute("") : undefined}
     >
-      <Card className={cn("w-full max-w-[448px] overflow-hidden", embed && "border-0 shadow-none")}>
-        {/* Brand Header */}
-        <div className="flex items-center justify-between border-b border-[var(--ph-border)] px-5 py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {checkout.brand_logo_url ? (
-              <img
-                src={checkout.brand_logo_url}
-                alt={checkout.brand_name}
-                className="h-6 w-6 rounded-md object-cover"
-              />
+      {canPay && (
+        <div className="pay-total">
+          <span>{isPartialPaid ? t.remaining : t.amountDue}</span>
+          <div className={cn("pay-amount", amount.length > 10 && "long")}>
+            {showTransfer ? (
+              <button type="button" onClick={onCopyAmount} aria-label={`${t.copyAmt} ${amount} ${activeSym}`}>
+                {amount} <small>{activeSym}</small> {copiedAmt ? <Check size={18} /> : <Copy size={17} />}
+              </button>
             ) : (
-              <PayHexMark className="h-6 w-6" />
+              <>
+                ${amount} <small>USD</small>
+              </>
             )}
-            <span className="truncate text-[13px] font-semibold text-[var(--ph-ink)]">{checkout.brand_name}</span>
           </div>
-          <LangSwitcher locale={locale} setLocale={setLocale} />
-        </div>
-
-        {checkout.simulation && (
-          <p role="status" className="bg-[var(--ph-warn-bg)] px-5 py-2 text-xs font-semibold text-[var(--ph-warn-ink)]">
-            {t.simulation}
-          </p>
-        )}
-        {(canPay || hasPending || checkout.status === "paid") && (
-          <StepProgress step={currentStep} labels={[t.stepNav1, t.stepNav2, t.stepNav3]} />
-        )}
-
-        {/* Amount Hero */}
-        <div className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] px-5 py-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--ph-ink-muted)]">
-              {checkout.status === "paid"
-                ? t.paidTotal
-                : !canPay
-                  ? t.orderTotal
-                  : isPartialPaid
-                    ? t.remaining
-                    : t.amountDue}
+          {expiresMs > 0 && (
+            <span className="pay-time">
+              <Clock size={13} />
+              {t.expiresIn} {formatCountdown(remainingMs)}
             </span>
-            {canPay && expiresMs > 0 ? (
-              <Badge tone={remainingMs < 10 * 60 * 1000 ? "warn" : "neutral"} dot className="font-mono-num">
-                {t.expiresIn} {formatCountdown(remainingMs)}
-              </Badge>
-            ) : (
-              <span className="font-mono-num text-[11px] text-[var(--ph-ink-muted)]">{checkout.order_id}</span>
-            )}
+          )}
+        </div>
+      )}
+      {isPartialPaid && canPay && (
+        <div className="pay-notice">
+          <b>{t.partialBannerTitle}</b>
+          <p>
+            {t.paidTotal} ${checkout.paid_usd} / ${checkout.amount_usd}
+          </p>
+        </div>
+      )}
+      {isPaid ? (
+        <div className="pay-status" role="status">
+          <CheckCircle2 className="text-emerald-600" size={46} />
+          <h2>{t.paidTitle}</h2>
+          <strong className="pay-amount">${amount}</strong>
+          <p>{t.paidSub}</p>
+          {checkout.redirect_url && (
+            <a className="pay-action" href={checkout.redirect_url} target={embed ? "_top" : "_self"} rel="noreferrer">
+              {t.returnBtn}
+              <ArrowUpRight size={18} />
+            </a>
+          )}
+        </div>
+      ) : refreshFailed ? (
+        <div className="pay-status" role="alert">
+          <WifiOff size={34} />
+          <h2>{t.refreshFailedTitle}</h2>
+          <p>{t.refreshFailedSub}</p>
+          <button type="button" className="pay-action" disabled={query.isFetching} onClick={() => query.refetch()}>
+            {t.retry}
+          </button>
+        </div>
+      ) : hasPending ? (
+        <div className="pay-status" role="status">
+          <Clock size={40} />
+          <h2>{t.confirming}</h2>
+          <p>
+            {t.orderTotal} ${checkout.amount_usd}
+          </p>
+          <p>{t.wait}</p>
+          {checkout.pending_transfers?.map((p) => (
+            <div className="pay-progress" key={[p.chain_code, p.tx_hash, p.log_index].join("-")}>
+              <div>
+                {p.chain_code.toUpperCase()} · {shortHash(p.tx_hash, 8, 6)}
+                <b>
+                  {p.confirmations} / {p.min_confirmations}
+                </b>
+              </div>
+              <progress aria-label={t.confirming} value={p.confirmations} max={p.min_confirmations} />
+            </div>
+          ))}
+        </div>
+      ) : !canPay || !activeChain ? (
+        <div className="pay-status" role="alert">
+          <CircleAlert size={38} />
+          <h2>{isExpired ? t.expiredTitle : checkout.status === "closed" ? t.closedTitle : t.unavailableTitle}</h2>
+          <p>{isExpired || checkout.status === "closed" ? t.closedSub : t.unavailableSub}</p>
+          {checkout.status === "open" && !isExpired && (
+            <button type="button" className="pay-action" disabled={query.isFetching} onClick={() => query.refetch()}>
+              {t.retry}
+            </button>
+          )}
+        </div>
+      ) : showTransfer ? (
+        <div className="pay-transfer">
+          <div className="pay-route">
+            <ChainIcon chain={activeChain.code} />
+            {network} · {activeSym}
+            <button type="button" onClick={() => setConfirmedRoute("")}>
+              {t.change}
+            </button>
           </div>
-
+          {!checkout.simulation && <QrCode value={checkout.address} size={150} />}
+          <code dir="ltr">{checkout.address}</code>
+          <button type="button" className="pay-action" onClick={onCopyAddress}>
+            {copiedAddr ? <Check size={17} /> : <Copy size={17} />}
+            {copiedAddr ? t.copied : t.copyAddr}
+          </button>
+          {copyError && (
+            <p className="pay-notice" role="alert">
+              {t.manualCopy}
+            </p>
+          )}
+          {payURI && (
+            <a className="pay-wallet" href={payURI}>
+              <Wallet size={17} />
+              {t.openWallet}
+            </a>
+          )}
+          <div className="pay-caption">
+            <strong>
+              {t.sendOnly} {activeSym} {t.via} {network}
+            </strong>
+            <p>{t.exchangeFeeTip}</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="pay-group">
+            <CheckoutRow
+              label={t.network}
+              icon={<ChainIcon chain={activeChain.code} className="size-6" />}
+              value={network}
+            >
+              {available.length > 1 && (
+                <select
+                  aria-label={t.network}
+                  value={activeChain.code}
+                  onChange={(e) => {
+                    const next = available.find((c) => c.code === e.target.value);
+                    setSelectedChain(e.target.value);
+                    setSelectedToken(
+                      next?.tokens?.find((t) => t.symbol === activeSym)?.symbol ?? next?.tokens?.[0]?.symbol ?? "",
+                    );
+                  }}
+                >
+                  {available.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.display_name}
+                      {c.code === "bsc" && " (BEP20)"}
+                      {c.recommended && ` · ${t.recommendedShort}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CheckoutRow>
+            <CheckoutRow label={t.asset} icon={<TokenIcon symbol={activeSym} className="size-6" />} value={activeSym}>
+              {activeTokens.length > 1 && (
+                <select aria-label={t.asset} value={activeSym} onChange={(e) => setSelectedToken(e.target.value)}>
+                  {activeTokens.map((tk) => (
+                    <option key={tk.symbol}>{tk.symbol}</option>
+                  ))}
+                </select>
+              )}
+            </CheckoutRow>
+          </div>
+          <p className="pay-caption">{t.selectHint}</p>
           <button
             type="button"
-            disabled={!canPay}
-            onClick={onCopyAmount}
-            title={canPay ? t.clickToCopy : undefined}
-            className={cn(
-              "mt-2 flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
-              canPay
-                ? "border-[var(--ph-border)] bg-white hover:border-[var(--ph-border-strong)] cursor-pointer"
-                : "border-transparent bg-transparent px-0 py-0 cursor-default",
-            )}
+            className="pay-action"
+            onClick={() => {
+              setCopyError(false);
+              setConfirmedRoute(routeKey);
+            }}
           >
-            <div className="flex items-baseline gap-2">
-              <MoneyAmount
-                amountStr={
-                  canPay ? checkout.remaining_usd : checkout.status === "paid" ? checkout.paid_usd : checkout.amount_usd
-                }
-                prefix=""
-                className="text-[26px] font-semibold tracking-tight text-[var(--ph-ink)]"
-              />
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ph-ink-secondary)]">
-                {canPay && <TokenIcon symbol={activeSym} className="h-3.5 w-3.5" />}
-                {canPay ? activeSym : "USD"}
-              </span>
-            </div>
-            {canPay && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ph-ink-muted)]">
-                {copiedAmt ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[var(--ph-ok-ink)]" />
-                    <span className="text-[var(--ph-ok-ink)]">{t.copied}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>{t.copyAmt}</span>
-                  </>
-                )}
-              </span>
-            )}
+            {t.continuePay}
           </button>
-
-          {isPartialPaid && (
-            <div className="mt-2.5 rounded-lg border border-[#fedf89] bg-[var(--ph-warn-bg)] px-3 py-2 text-xs text-[var(--ph-warn-ink)]">
-              <div className="font-medium">{canPay ? t.partialBannerTitle : t.paidTotal}</div>
-              <div className="mt-0.5 font-mono-num">
-                {t.paidTotal}: ${checkout.paid_usd} / ${checkout.amount_usd}
-              </div>
-            </div>
-          )}
-          {canPay && <p className="mt-2 text-[11px] leading-relaxed text-[var(--ph-ink-muted)]">{t.exchangeFeeTip}</p>}
-        </div>
-
-        <div className="space-y-4 p-5">
-          {checkout.status === "paid" ? (
-            <div className="space-y-4 py-6 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ph-ok-bg)] text-[var(--ph-ok-dot)]">
-                <CheckCircle2 className="h-7 w-7" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-[var(--ph-ink)]">{t.paidTitle}</h2>
-                <p className="mt-1 text-xs text-[var(--ph-ink-muted)]">{t.paidSub}</p>
-              </div>
-              {checkout.redirect_url && (
-                <a
-                  href={checkout.redirect_url}
-                  target={embed ? "_top" : undefined}
-                  rel={embed ? "noopener noreferrer" : undefined}
-                  className="inline-block"
-                >
-                  <Button variant="primary">
-                    <span>{t.returnBtn}</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </a>
-              )}
-            </div>
-          ) : (
-            <>
-              {refreshFailed && (
-                <div
-                  role="alert"
-                  className="flex items-start justify-between gap-3 rounded-lg border border-[#fedf89] bg-[var(--ph-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--ph-warn-ink)]"
-                >
-                  <div>
-                    <p className="font-semibold">{t.refreshFailedTitle}</p>
-                    <p className="mt-0.5 leading-relaxed">{t.refreshFailedSub}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    disabled={query.isFetching}
-                    onClick={() => query.refetch()}
-                  >
-                    {t.retry}
-                  </Button>
-                </div>
-              )}
-
-              {!refreshFailed && !canPay && !hasPending && (
-                <div className="rounded-lg border border-[#fedf89] bg-[var(--ph-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--ph-warn-ink)]">
-                  <p className="font-semibold">
-                    {isExpired ? t.expiredTitle : checkout.status === "closed" ? t.closedTitle : t.unavailableTitle}
-                  </p>
-                  <p className="mt-0.5">{t.unavailableSub}</p>
-                </div>
-              )}
-
-              {hasPending && (
-                <div className="rounded-lg border border-[#b2ddff] bg-[var(--ph-info-bg)] p-3 text-xs">
-                  <div className="flex items-center gap-1.5 font-medium text-[var(--ph-info-ink)]">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>{t.confirming}</span>
-                  </div>
-                  <div className="mt-2 space-y-1">
-                    {checkout.pending_transfers!.map((p) => (
-                      <div
-                        key={[p.chain_code, p.tx_hash, p.log_index].join("-")}
-                        className="flex items-center justify-between text-[var(--ph-ink)]"
-                      >
-                        <span className="font-mono-num text-[11px]">
-                          {p.chain_code.toUpperCase()} · {shortHash(p.tx_hash, 8, 6)}
-                        </span>
-                        <Badge tone="info" dot className="font-mono-num">
-                          {p.confirmations} / {p.min_confirmations}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {canPay && (
-                <>
-                  <div>
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--ph-ink-muted)]">
-                      {t.step1}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(checkout.chains ?? []).map((ch) => {
-                        const active = ch.code === activeChain?.code;
-                        return (
-                          <button
-                            key={ch.code}
-                            type="button"
-                            onClick={() => {
-                              setSelectedChain(ch.code);
-                              if (ch.tokens?.[0]) setSelectedToken(ch.tokens[0].symbol);
-                            }}
-                            className={cn(
-                              "flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer",
-                              active
-                                ? "border-[var(--ph-primary)] bg-[var(--ph-primary-soft)]/50 ring-1 ring-[var(--ph-primary)]/20"
-                                : "border-[var(--ph-border)] bg-white hover:border-[var(--ph-border-strong)]",
-                            )}
-                          >
-                            <ChainIcon chain={ch.code} className="h-6 w-6" />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1">
-                                <span className="truncate text-xs font-semibold text-[var(--ph-ink)]">
-                                  {ch.network_standard}
-                                </span>
-                                {ch.recommended && (
-                                  <Badge tone="ok" className="px-1.5 py-0 text-[10px]">
-                                    {t.recommendedShort}
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="truncate text-[11px] text-[var(--ph-ink-muted)]">{ch.display_name}</p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {activeTokens.length > 1 && (
-                      <div className="mt-2 flex gap-1.5">
-                        {activeTokens.map((tk) => {
-                          const active = activeSym === tk.symbol;
-                          return (
-                            <button
-                              key={tk.symbol}
-                              type="button"
-                              onClick={() => setSelectedToken(tk.symbol)}
-                              className={cn(
-                                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors",
-                                active
-                                  ? "border-[var(--ph-ink)] bg-[var(--ph-ink)] text-white"
-                                  : "border-[var(--ph-border)] bg-white text-[var(--ph-ink-secondary)] hover:border-[var(--ph-border-strong)]",
-                              )}
-                            >
-                              <TokenIcon symbol={tk.symbol} className="h-3.5 w-3.5" />
-                              <span>{tk.symbol}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ph-ink-muted)]">
-                        {t.step2}
-                      </p>
-                      <Badge tone="neutral">{activeChain?.exchange_network_hint}</Badge>
-                    </div>
-                    <div className="flex flex-col items-center rounded-xl border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-4">
-                      <button
-                        type="button"
-                        onClick={onCopyAddress}
-                        title={t.clickToCopy}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--ph-border)] bg-white px-3 py-2 text-left hover:border-[var(--ph-border-strong)] cursor-pointer transition-colors"
-                      >
-                        <span className="break-all font-mono-num text-[11.5px] leading-relaxed text-[var(--ph-ink)]">
-                          {checkout.address}
-                        </span>
-                        <span className="shrink-0 text-[var(--ph-ink-muted)]">
-                          {copiedAddr ? (
-                            <Check className="h-4 w-4 text-[var(--ph-ok-ink)]" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )}
-                        </span>
-                      </button>
-                      <div className="mt-2.5 flex w-full items-center gap-2">
-                        <Button type="button" variant="primary" size="sm" className="flex-1" onClick={onCopyAddress}>
-                          {copiedAddr ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                          <span>{copiedAddr ? t.copied : t.copyAddr}</span>
-                        </Button>
-                        {payURI && (
-                          <a
-                            href={payURI}
-                            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--ph-border)] bg-white px-3 text-xs font-medium text-[var(--ph-ink)] hover:bg-[var(--ph-surface-hover)] transition-colors"
-                          >
-                            <Wallet className="h-3.5 w-3.5 text-[var(--ph-primary)]" />
-                            <span>{t.openWallet}</span>
-                          </a>
-                        )}
-                      </div>
-                      {!checkout.simulation && (
-                        <div className="mt-4 rounded-lg bg-white p-2">
-                          <QrCode value={checkout.address} size={144} />
-                        </div>
-                      )}
-                    </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-[var(--ph-ink-muted)]">
-                      {checkout.simulation ? t.simulation : t.warning}
-                    </p>
-                  </div>
-                </>
-              )}
-
-              {/* Footer */}
-              <div className="flex items-center justify-between border-t border-[var(--ph-border)] pt-3">
-                <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ph-ink-muted)]">
-                  {canPay && (
-                    <>
-                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--ph-ok-dot)]" />
-                      <span>{activeChain?.estimated_arrival}</span>
-                    </>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSentChain(checkout.pending_transfers?.[0]?.chain_code ?? activeChain?.code ?? "");
-                    setTxMsg("");
-                    setTxModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ph-primary)] hover:underline cursor-pointer"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  <span>{t.checkTxBtn}</span>
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </Card>
-      {!embed && <p className="mt-3 text-[11px] text-[var(--ph-ink-faint)]">{t.poweredBy}</p>}
+        </>
+      )}
+      {!canPay && !isPaid && Number(checkout.paid_usd) > 0 && (
+        <p className="pay-caption">
+          {t.paidTotal} ${checkout.paid_usd} / ${checkout.amount_usd}
+        </p>
+      )}
+      {!isPaid && !hasPending && !refreshFailed && (
+        <button
+          type="button"
+          className="pay-check"
+          onClick={() => {
+            setSentChain(activeChain?.code ?? "");
+            setTxMsg("");
+            setTxModalOpen(true);
+          }}
+        >
+          {t.checkTxBtn}
+        </button>
+      )}
+      <div className="pay-reference">
+        {t.paymentRef} <span>{checkout.order_id}</span>
+      </div>
 
       <Modal open={txModalOpen} onOpenChange={setTxModalOpen} title={t.checkTxTitle} size="sm">
         <form onSubmit={onCheckTx} className="space-y-3.5">
@@ -634,13 +543,15 @@ function CheckoutPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Lo
           </div>
         </form>
       </Modal>
-    </div>
+    </Sheet>
   );
 }
 
-function PaymentLinkPage({ locale, setLocale }: { locale: Locale; setLocale: (l: Locale) => void }) {
+function PaymentLinkPage({ locale, setLocale }: LanguageProps) {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const embed = params.get("embed") === "1";
   const t = useDict(locale);
 
   const [amount, setAmount] = React.useState("");
@@ -661,29 +572,17 @@ function PaymentLinkPage({ locale, setLocale }: { locale: Locale; setLocale: (l:
     retry: false,
   });
 
-  if (query.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--ph-ink)] border-t-transparent" />
-      </div>
-    );
-  }
   const lnk = query.data;
-  if (query.isError || !lnk) {
+  if (!lnk || query.isError) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <Card className="w-full max-w-sm p-8 text-center">
-          {query.error?.message === "not_found" ? (
-            <p className="text-sm text-[var(--ph-ink-muted)]">{t.notFound}</p>
-          ) : (
-            <div role="alert" className="space-y-3">
-              <h1 className="text-lg font-semibold">{t.unavailableTitle}</h1>
-              <p className="text-sm text-[var(--ph-ink-muted)]">{t.unavailableSub}</p>
-              <Button variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>{t.retry}</Button>
-            </div>
-          )}
-        </Card>
-      </div>
+      <Placeholder
+        locale={locale}
+        embed={embed}
+        loading={query.isLoading}
+        missing={query.error?.message === "not_found"}
+        busy={query.isFetching}
+        retry={() => query.refetch()}
+      />
     );
   }
 
@@ -704,7 +603,7 @@ function PaymentLinkPage({ locale, setLocale }: { locale: Locale; setLocale: (l:
         setErrMsg(t.createOrderFailed);
         return;
       }
-      navigate(`/pay/${data.public_token}`);
+      navigate(`/pay/${data.public_token}?lang=${locale}${embed ? "&embed=1" : ""}`);
     } catch {
       setErrMsg(t.createOrderFailed);
     } finally {
@@ -713,99 +612,82 @@ function PaymentLinkPage({ locale, setLocale }: { locale: Locale; setLocale: (l:
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center p-4">
-      <Card className="w-full max-w-[420px] overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[var(--ph-border)] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <PayHexMark className="h-6 w-6" />
-            <span className="text-[13px] font-semibold">{lnk.brand_name}</span>
-          </div>
-          <LangSwitcher locale={locale} setLocale={setLocale} />
+    <Sheet locale={locale} setLocale={setLocale} brand={lnk} embed={embed}>
+      <form className="pay-form" onSubmit={onSubmit}>
+        <div>
+          <h2>{lnk.title}</h2>
+          {lnk.description && <p>{lnk.description}</p>}
         </div>
-        {lnk.simulation && (
-          <p role="status" className="bg-[var(--ph-warn-bg)] px-5 py-2 text-xs font-semibold text-[var(--ph-warn-ink)]">
-            {t.simulation}
+        {lnk.fixed_amount ? (
+          <div className="pay-amount">
+            ${lnk.amount_usd} <small>USD</small>
+          </div>
+        ) : (
+          <label>
+            {t.customAmount}
+            <input
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="20.00"
+              required
+            />
+          </label>
+        )}
+        {lnk.collect_email && (
+          <label>
+            {t.emailLabel}
+            <input
+              type="email"
+              value={email}
+              autoComplete="email"
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+        )}
+        {lnk.collect_note && (
+          <label>
+            {t.noteLabel}
+            <input value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+        )}
+        {errMsg && (
+          <p className="pay-notice" role="alert">
+            {errMsg}
           </p>
         )}
-        <form onSubmit={onSubmit} className="space-y-4 p-5">
-          <div>
-            <h1 className="text-base font-semibold text-[var(--ph-ink)]">{lnk.title}</h1>
-            {lnk.description && (
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ph-ink-muted)]">{lnk.description}</p>
-            )}
-          </div>
-          {lnk.fixed_amount ? (
-            <div className="rounded-lg border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] px-3.5 py-3">
-              <span className="text-[11px] font-medium text-[var(--ph-ink-muted)]">{t.amountDue}</span>
-              <div className="mt-0.5">
-                <MoneyAmount
-                  amountStr={lnk.amount_usd}
-                  suffix="USD"
-                  className="text-2xl font-semibold text-[var(--ph-ink)]"
-                />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--ph-ink-secondary)]">{t.customAmount}</label>
-              <input
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="20.00"
-                required
-                className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 font-mono-num text-sm outline-none focus:border-[var(--ph-primary)]"
-              />
-            </div>
-          )}
-          {lnk.collect_email && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--ph-ink-secondary)]">{t.emailLabel}</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 text-sm outline-none focus:border-[var(--ph-primary)]"
-              />
-            </div>
-          )}
-          {lnk.collect_note && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--ph-ink-secondary)]">{t.noteLabel}</label>
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-lg border border-[var(--ph-border)] px-3 py-2 text-sm outline-none focus:border-[var(--ph-primary)]"
-              />
-            </div>
-          )}
-          {errMsg && <p className="text-xs text-[var(--ph-danger-ink)]">{errMsg}</p>}
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {t.continuePay}
-          </Button>
-        </form>
-      </Card>
-    </div>
+        <button type="submit" className="pay-action" disabled={submitting}>
+          {submitting && <LoaderCircle size={18} className="animate-spin" />}
+          {t.continuePay}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+function PaymentRoutes() {
+  const [locale, setLocale] = React.useState<Locale>(detectInitialLocale);
+  const location = useLocation();
+  const t = useDict(locale);
+  React.useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = t.checkout;
+  }, [locale, t.checkout, location.pathname]);
+  return (
+    <Routes key={location.pathname}>
+      <Route path="/pay/:token" element={<CheckoutPage locale={locale} setLocale={setLocale} />} />
+      <Route path="/l/:slug" element={<PaymentLinkPage locale={locale} setLocale={setLocale} />} />
+      <Route path="*" element={<Placeholder locale={locale} missing />} />
+    </Routes>
   );
 }
 
 export function App() {
-  const [locale, setLocale] = React.useState<Locale>(detectInitialLocale);
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/pay/:token" element={<CheckoutPage locale={locale} setLocale={setLocale} />} />
-          <Route path="/l/:slug" element={<PaymentLinkPage locale={locale} setLocale={setLocale} />} />
-          <Route
-            path="*"
-            element={
-              <div className="flex min-h-screen items-center justify-center p-4">
-                <Card className="p-8 text-center text-xs text-[var(--ph-ink-muted)]">PayHex Checkout</Card>
-              </div>
-            }
-          />
-        </Routes>
+        <PaymentRoutes />
       </BrowserRouter>
     </QueryClientProvider>
   );

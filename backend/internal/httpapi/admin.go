@@ -215,6 +215,9 @@ func okResponse() *okOut {
 
 func registerAdminV1(hapi huma.API, deps Dependencies) {
 	// 1. Overview & Global Command Search (⌘K)
+	type appScopeIn struct {
+		AppID string `query:"app_id"`
+	}
 	type overviewOut struct {
 		Body gateway.OverviewView
 	}
@@ -224,8 +227,8 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Path:        "/admin/v1/overview",
 		Summary:     "Operator overview KPIs, pending reviews, clean sweepable totals, and chain health",
 		Tags:        []string{"Overview"},
-	}, func(ctx context.Context, _ *struct{}) (*overviewOut, error) {
-		v, err := deps.Gateway.Overview(ctx)
+	}, func(ctx context.Context, in *appScopeIn) (*overviewOut, error) {
+		v, err := deps.Gateway.Overview(ctx, in.AppID)
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -233,6 +236,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 	})
 
 	type searchIn struct {
+		AppID string `query:"app_id"`
 		Query string `query:"q" required:"true"`
 	}
 	type searchOut struct {
@@ -253,15 +257,15 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 				DepositAccounts: []gateway.AdminDepositAccountView{},
 			}}, nil
 		}
-		txPage, err := deps.Gateway.ListTransfers(ctx, "", "", "", q, "", 6)
+		txPage, err := deps.Gateway.ListTransfers(ctx, "", "", in.AppID, q, "", 6)
 		if err != nil {
 			return nil, mapErr(err)
 		}
-		ordPage, err := deps.Gateway.ListAdminOrders(ctx, "", "", q, "", 6)
+		ordPage, err := deps.Gateway.ListAdminOrders(ctx, in.AppID, "", q, "", 6)
 		if err != nil {
 			return nil, mapErr(err)
 		}
-		depPage, err := deps.Gateway.ListAdminDepositAccounts(ctx, "", q, "", 6)
+		depPage, err := deps.Gateway.ListAdminDepositAccounts(ctx, in.AppID, q, "", 6)
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -298,6 +302,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Body struct {
 			Name                   string   `json:"name" required:"true"`
 			BrandName              string   `json:"brand_name,omitempty"`
+			BrandAccent            string   `json:"brand_accent,omitempty"`
 			BrandLogoURL           string   `json:"brand_logo_url,omitempty"`
 			HostedCheckoutEnabled  bool     `json:"hosted_checkout_enabled"`
 			WebhookURL             string   `json:"webhook_url,omitempty"`
@@ -320,6 +325,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		created, err := deps.Gateway.CreateApp(ctx, adminEmailFromCtx(ctx), clientIPFromCtx(ctx), gateway.CreateAppInput{
 			Name:                   in.Body.Name,
 			BrandName:              in.Body.BrandName,
+			BrandAccent:            in.Body.BrandAccent,
 			BrandLogoURL:           in.Body.BrandLogoURL,
 			HostedCheckoutEnabled:  in.Body.HostedCheckoutEnabled,
 			WebhookURL:             in.Body.WebhookURL,
@@ -339,6 +345,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Body struct {
 			Name                   *string   `json:"name,omitempty"`
 			BrandName              *string   `json:"brand_name,omitempty"`
+			BrandAccent            *string   `json:"brand_accent,omitempty"`
 			BrandLogoURL           *string   `json:"brand_logo_url,omitempty"`
 			HostedCheckoutEnabled  *bool     `json:"hosted_checkout_enabled,omitempty"`
 			WebhookURL             *string   `json:"webhook_url,omitempty"`
@@ -362,6 +369,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		updated, err := deps.Gateway.UpdateApp(ctx, adminEmailFromCtx(ctx), clientIPFromCtx(ctx), in.ID, gateway.UpdateAppInput{
 			Name:                   in.Body.Name,
 			BrandName:              in.Body.BrandName,
+			BrandAccent:            in.Body.BrandAccent,
 			BrandLogoURL:           in.Body.BrandLogoURL,
 			HostedCheckoutEnabled:  in.Body.HostedCheckoutEnabled,
 			WebhookURL:             in.Body.WebhookURL,
@@ -492,8 +500,8 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Path:        "/admin/v1/transfers/pending",
 		Summary:     "List live confirming on-chain transfers awaiting min_confirmations",
 		Tags:        []string{"Transfers"},
-	}, func(ctx context.Context, _ *struct{}) (*pendingTransfersOut, error) {
-		rows, err := deps.Gateway.ListPendingTransfers(ctx, 50)
+	}, func(ctx context.Context, in *appScopeIn) (*pendingTransfersOut, error) {
+		rows, err := deps.Gateway.ListPendingTransfers(ctx, in.AppID, 50)
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -779,6 +787,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 
 	type quarantinedListOut struct{ Body gateway.QuarantinePage }
 	type quarantinedListIn struct {
+		AppID  string `query:"app_id"`
 		Cursor string `query:"cursor"`
 		Limit  int    `query:"limit"`
 	}
@@ -789,7 +798,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Summary:     "List quarantined receiver addresses",
 		Tags:        []string{"Compliance"},
 	}, func(ctx context.Context, in *quarantinedListIn) (*quarantinedListOut, error) {
-		rows, err := deps.Gateway.ListQuarantinedReceivers(ctx, in.Cursor, in.Limit)
+		rows, err := deps.Gateway.ListQuarantinedReceivers(ctx, in.AppID, in.Cursor, in.Limit)
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -836,8 +845,8 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Path:        "/admin/v1/sweeps/summary",
 		Summary:     "Summarize clean sweepable groups and quarantined unswept disclosure",
 		Tags:        []string{"Treasury"},
-	}, func(ctx context.Context, _ *struct{}) (*sweepSummaryOut, error) {
-		v, err := deps.Gateway.SweepSummary(ctx)
+	}, func(ctx context.Context, in *appScopeIn) (*sweepSummaryOut, error) {
+		v, err := deps.Gateway.SweepSummary(ctx, in.AppID)
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -845,6 +854,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 	})
 
 	type listBatchesIn struct {
+		AppID  string `query:"app_id"`
 		Chain  string `query:"chain"`
 		Status string `query:"status"`
 		Limit  int    `query:"limit"`
@@ -861,7 +871,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Summary:     "List sweep batches (auto and offline)",
 		Tags:        []string{"Treasury"},
 	}, func(ctx context.Context, in *listBatchesIn) (*sweepBatchesListOut, error) {
-		rows, err := deps.Gateway.ListSweepBatches(ctx, in.Chain, in.Status, in.Limit)
+		rows, err := deps.Gateway.ListSweepBatches(ctx, in.AppID, in.Chain, in.Status, in.Limit)
 		if err != nil {
 			return nil, mapErr(err)
 		}

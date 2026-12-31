@@ -1,3 +1,4 @@
+import { useAppScope, scopeParams } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import React from "react";
@@ -44,6 +45,7 @@ interface ExportContinuation {
 }
 
 export function TreasuryPage() {
+  const appId = useAppScope();
   const { t, locale, formatStatus } = useAdminI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -72,17 +74,17 @@ export function TreasuryPage() {
 
   const summaryQ = useQuery({
     enabled: !history,
-    queryKey: ["admin-sweep-summary"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/sweeps/summary")),
+    queryKey: ["admin-sweep-summary", appId],
+    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/sweeps/summary", scopeParams(appId))),
   });
 
   const batchesQ = useQuery({
     enabled: history,
-    queryKey: ["admin-sweep-batches", batchStatusFilter],
+    queryKey: ["admin-sweep-batches", appId, batchStatusFilter],
     queryFn: async () =>
       unwrap(
         await adminApi.GET("/admin/v1/sweeps/batches", {
-          params: { query: { status: batchStatusFilter || undefined, limit: 80 } },
+          params: { query: { app_id: appId || undefined, status: batchStatusFilter || undefined, limit: 80 } },
         }),
       ).data ?? [],
   });

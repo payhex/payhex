@@ -716,11 +716,11 @@ func (s *Service) ListTransfers(ctx context.Context, status, chainCode, appID, q
 	return TransferPageView{Data: items, NextCursor: next, HasMore: hasMore}, nil
 }
 
-func (s *Service) ListPendingTransfers(ctx context.Context, limit int) ([]PendingTransferView, error) {
+func (s *Service) ListPendingTransfers(ctx context.Context, appID string, limit int) ([]PendingTransferView, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	rows, err := s.store.Read(ctx).ListRecentPendingTransfers(ctx, int64(limit))
+	rows, err := s.store.Read(ctx).ListRecentPendingTransfers(ctx, store.ListRecentPendingTransfersParams{AppID: appID, LimitN: int64(limit)})
 	if err != nil {
 		return nil, err
 	}

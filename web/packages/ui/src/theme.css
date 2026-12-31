@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./checkout.css";
 @source "./";
 
 :root {

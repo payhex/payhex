@@ -32,14 +32,22 @@ DELETE FROM admin_sessions WHERE expires_at < ?;
 
 -- name: GetOverviewMetrics :one
 SELECT
-    (SELECT COUNT(*) FROM transfers t1 WHERE t1.status = 'manual_review') AS pending_reviews,
-    (SELECT COUNT(*) FROM transfers t2 WHERE t2.status = 'credited' AND t2.created_at >= sqlc.arg(today_utc)) AS today_credited_count,
-    (SELECT CAST(COALESCE(SUM(t3.amount_micro_usd), 0) AS INTEGER) FROM transfers t3 WHERE t3.status = 'credited' AND t3.created_at >= sqlc.arg(today_utc)) AS today_credited_micro_usd,
-    (SELECT CAST(COALESCE(SUM(v.amount_micro_usd), 0) AS INTEGER) FROM v_sweepable_clean_transfers v) AS unswept_clean_micro_usd,
-    (SELECT COUNT(*) FROM receiver_addresses r WHERE r.quarantined_at IS NOT NULL) AS quarantined_address_count,
-    (SELECT COUNT(*) FROM webhook_deliveries w WHERE w.status = 'exhausted') AS exhausted_webhooks_count,
-    (SELECT COUNT(*) FROM sweep_batches s WHERE s.status = 'pending' AND s.created_at <= sqlc.arg(stale_sweep_before)) AS attention_sweeps_count,
-    (SELECT COUNT(*) FROM applications a WHERE a.status = 'active') AS active_apps_count;
+    (SELECT COUNT(*) FROM transfers t1 WHERE t1.status = 'manual_review'
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR t1.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS pending_reviews,
+    (SELECT COUNT(*) FROM transfers t2 WHERE t2.status = 'credited' AND t2.created_at >= sqlc.arg(today_utc)
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR t2.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS today_credited_count,
+    (SELECT CAST(COALESCE(SUM(t3.amount_micro_usd), 0) AS INTEGER) FROM transfers t3 WHERE t3.status = 'credited' AND t3.created_at >= sqlc.arg(today_utc)
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR t3.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS today_credited_micro_usd,
+    (SELECT CAST(COALESCE(SUM(v.amount_micro_usd), 0) AS INTEGER) FROM v_sweepable_clean_transfers v
+        WHERE (CAST(sqlc.arg(app_id) AS TEXT) = '' OR v.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS unswept_clean_micro_usd,
+    (SELECT COUNT(*) FROM receiver_addresses r WHERE r.quarantined_at IS NOT NULL
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR r.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS quarantined_address_count,
+    (SELECT COUNT(*) FROM webhook_deliveries w WHERE w.status = 'exhausted'
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR w.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS exhausted_webhooks_count,
+    (SELECT COUNT(*) FROM sweep_batches s WHERE s.status = 'pending' AND s.created_at <= sqlc.arg(stale_sweep_before)
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR s.app_id = CAST(sqlc.arg(app_id) AS TEXT))) AS attention_sweeps_count,
+    (SELECT COUNT(*) FROM applications a WHERE a.status = 'active'
+        AND (CAST(sqlc.arg(app_id) AS TEXT) = '' OR a.id = CAST(sqlc.arg(app_id) AS TEXT))) AS active_apps_count;
 
 -- name: CountOrderPaidMismatches :one
 SELECT COUNT(*) FROM payment_orders o

@@ -1,3 +1,4 @@
+import { useAppScope } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { useNavigate, useParams } from "react-router";
@@ -36,31 +37,32 @@ import { StatusBadge } from "../components/StatusBadge";
 type ComplianceTab = "reviews" | "quarantine";
 
 export function CompliancePage({ overview }: { overview?: OverviewView }) {
+  const appId = useAppScope();
   const { tab = "reviews" } = useParams();
   const activeTab: ComplianceTab = tab === "quarantine" ? "quarantine" : "reviews";
   const navigate = useNavigate();
   const { t } = useAdminI18n();
 
   const reviewsQ = useInfiniteQuery({
-    queryKey: ["admin-compliance-reviews"],
+    queryKey: ["admin-compliance-reviews", appId],
     enabled: activeTab === "reviews",
     initialPageParam: "",
     queryFn: async ({ pageParam }) =>
       unwrap(
         await adminApi.GET("/admin/v1/transfers", {
-          params: { query: { status: "manual_review", limit: 30, cursor: pageParam || undefined } },
+          params: { query: { app_id: appId || undefined, status: "manual_review", limit: 30, cursor: pageParam || undefined } },
         }),
       ),
     getNextPageParam: (page) => page.next_cursor || undefined,
   });
   const quarantinedQ = useInfiniteQuery({
-    queryKey: ["admin-compliance-quarantined"],
+    queryKey: ["admin-compliance-quarantined", appId],
     enabled: activeTab === "quarantine",
     initialPageParam: "",
     queryFn: async ({ pageParam }) =>
       unwrap(
         await adminApi.GET("/admin/v1/receivers/quarantined", {
-          params: { query: { limit: 30, cursor: pageParam || undefined } },
+          params: { query: { app_id: appId || undefined, limit: 30, cursor: pageParam || undefined } },
         }),
       ),
     getNextPageParam: (page) => page.next_cursor || undefined,

@@ -211,15 +211,60 @@ func runMigrations(conn *sql.DB) error {
 	return err
 }
 
+// MigrateExisting is an explicit offline operation. Opening, verifying or serving
+// an existing database must never implicitly upgrade it.
+func MigrateExisting(dataDir string) error {
+	if strings.TrimSpace(dataDir) == "" {
+		return fmt.Errorf("existing database directory required")
+	}
+	path, err := filepath.Abs(filepath.Join(dataDir, "payhex.db"))
+	if err != nil {
+		return err
+	}
+	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_txlock=immediate&_pragma=foreign_keys(1)"}
+	db, err := sql.Open("sqlite", dsn.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	var version, applied int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version == 2 {
+		return verifySchema(db)
+	}
+	if version != 1 {
+		return fmt.Errorf("unsupported database version %d", version)
+	}
+	if err := db.QueryRow("SELECT MAX(version_id) FROM goose_db_version WHERE is_applied=1").Scan(&applied); err != nil {
+		return err
+	}
+	if applied != version {
+		return fmt.Errorf("database migration history does not match version %d", version)
+	}
+	if _, err := db.Exec("SELECT t.sweep_log_index, t.sweep_batch_id, a.brand_name, a.brand_logo_url FROM transfers t JOIN applications a ON a.id=t.app_id LIMIT 0"); err != nil {
+		return fmt.Errorf("unsupported PayHex schema: %w", err)
+	}
+	if err := runMigrations(db); err != nil {
+		return err
+	}
+	return verifySchema(db)
+}
+
 func verifySchema(db *sql.DB) error {
 	var version int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version != 1 {
+	if version == 1 {
+		return fmt.Errorf("database upgrade required: stop the server, back up the database and run payhex migrate-db --data-dir <directory>")
+	}
+	if version != 2 {
 		return fmt.Errorf("unsupported PayHex database version %d, preserve the original database and issued addresses", version)
 	}
-	_, err := db.Exec("SELECT sweep_log_index, sweep_batch_id FROM transfers LIMIT 0")
+	_, err := db.Exec("SELECT t.sweep_log_index, t.sweep_batch_id, a.brand_accent FROM transfers t JOIN applications a ON a.id=t.app_id LIMIT 0")
 	return err
 }
 

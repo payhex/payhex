@@ -1,3 +1,4 @@
+import { useAppScope } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import React from "react";
 import { useSearchParams } from "react-router";
@@ -12,7 +13,7 @@ export function AccountsPage() {
   const { t, locale } = useAdminI18n();
   const [searchParams] = useSearchParams();
 
-  const [appId, setAppId] = React.useState("");
+  const appId = useAppScope();
   const [q, setQ] = React.useState(() => searchParams.get("q") ?? "");
   const [selected, setSelected] = React.useState<AdminDepositAccountView | null>(null);
 
@@ -21,11 +22,6 @@ export function AccountsPage() {
     if (paramQ !== null) setQ(paramQ);
   }, [searchParams]);
 
-  const appsQ = useQuery({
-    queryKey: ["admin-apps"],
-    queryFn: async () => unwrap(await adminApi.GET("/admin/v1/apps")).data ?? [],
-  });
-  const apps = appsQ.data ?? [];
 
   const accountsQ = useInfiniteQuery({
     queryKey: ["admin-accounts", appId, q],
@@ -59,8 +55,7 @@ export function AccountsPage() {
 
   const items = accountsQ.data?.pages.flatMap((p) => p.data ?? []) ?? [];
 
-  const failed = [accountsQ, appsQ].find(q => q.isError);
-  if (failed) return <QueryFailure query={failed} />;
+  if (accountsQ.isError) return <QueryFailure query={accountsQ} />;
 
   return (
     <div className="space-y-5">
@@ -79,20 +74,6 @@ export function AccountsPage() {
             className="h-8 w-full rounded-lg border border-[var(--ph-border)] bg-white pl-8 pr-3 text-xs outline-none focus:border-[var(--ph-primary)]"
           />
         </div>
-        <select
-          value={appId}
-          onChange={(e) => setAppId(e.target.value)}
-          className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
-        >
-          <option value="">
-            {t.colApp}: {t.all}
-          </option>
-          {apps.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       <Card className="overflow-hidden">

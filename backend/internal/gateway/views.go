@@ -9,6 +9,7 @@ type ApplicationView struct {
 	AppHashHex                 string   `json:"app_hash_hex"`
 	Name                       string   `json:"name"`
 	BrandName                  string   `json:"brand_name"`
+	BrandAccent                string   `json:"brand_accent"`
 	BrandLogoURL               string   `json:"brand_logo_url,omitempty"`
 	HostedCheckoutEnabled      bool     `json:"hosted_checkout_enabled"`
 	APIKeyPrefix               string   `json:"api_key_prefix"`
@@ -205,6 +206,7 @@ type PublicCheckoutView struct {
 	Simulation       bool                `json:"simulation"`
 	OrderID          string              `json:"order_id"`
 	BrandName        string              `json:"brand_name"`
+	BrandAccent      string              `json:"brand_accent"`
 	BrandLogoURL     string              `json:"brand_logo_url,omitempty"`
 	Status           string              `json:"status"`
 	Expired          bool                `json:"expired"`
@@ -241,6 +243,7 @@ type PublicLinkView struct {
 	Simulation   bool   `json:"simulation"`
 	Slug         string `json:"slug"`
 	BrandName    string `json:"brand_name"`
+	BrandAccent  string `json:"brand_accent"`
 	BrandLogoURL string `json:"brand_logo_url,omitempty"`
 	Title        string `json:"title"`
 	Description  string `json:"description,omitempty"`

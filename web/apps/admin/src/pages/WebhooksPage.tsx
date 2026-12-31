@@ -1,3 +1,4 @@
+import { useAppScope } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
 import { useSearchParams } from "react-router";
 import React from "react";
@@ -24,7 +25,7 @@ export function WebhooksPage() {
   const toast = useToast();
   const qc = useQueryClient();
 
-  const [appId, setAppId] = React.useState("");
+  const appId = useAppScope();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const [eventType, setEventType] = React.useState("");
@@ -84,16 +85,6 @@ export function WebhooksPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          value={appId}
-          onChange={(e) => setAppId(e.target.value)}
-          className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
-        >
-          <option value="">{t.colApp}: {t.all}</option>
-          {apps.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
         <select
           value={status}
           onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}

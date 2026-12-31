@@ -766,6 +766,7 @@ export interface components {
             api_key_prefix: string;
             app_hash_hex: string;
             auto_rotate_on_quarantine: boolean;
+            brand_accent: string;
             brand_logo_url?: string;
             brand_name: string;
             created_at: string;
@@ -907,6 +908,7 @@ export interface components {
              */
             readonly $schema?: string;
             auto_rotate_on_quarantine: boolean;
+            brand_accent?: string;
             brand_logo_url?: string;
             brand_name?: string;
             hosted_checkout_enabled: boolean;
@@ -1092,6 +1094,7 @@ export interface components {
              */
             readonly $schema?: string;
             auto_rotate_on_quarantine?: boolean;
+            brand_accent?: string;
             brand_logo_url?: string;
             brand_name?: string;
             hosted_checkout_enabled?: boolean;
@@ -1934,7 +1937,9 @@ export interface operations {
     };
     "admin-overview": {
         parameters: {
-            query?: never;
+            query?: {
+                app_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2200,6 +2205,7 @@ export interface operations {
     "admin-list-quarantined": {
         parameters: {
             query?: {
+                app_id?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -2267,6 +2273,7 @@ export interface operations {
     "admin-search": {
         parameters: {
             query: {
+                app_id?: string;
                 q: string;
             };
             header?: never;
@@ -2360,6 +2367,7 @@ export interface operations {
     "admin-list-sweep-batches": {
         parameters: {
             query?: {
+                app_id?: string;
                 chain?: string;
                 status?: string;
                 limit?: number;
@@ -2555,7 +2563,9 @@ export interface operations {
     };
     "admin-sweep-summary": {
         parameters: {
-            query?: never;
+            query?: {
+                app_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2649,7 +2659,9 @@ export interface operations {
     };
     "admin-list-pending-transfers": {
         parameters: {
-            query?: never;
+            query?: {
+                app_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

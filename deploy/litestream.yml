@@ -1,0 +1,21 @@
+# Litestream continuous SQLite WAL replication to Cloudflare R2 (or any S3-compatible object store).
+# Set PAYHEX_LITESTREAM=true on the payhex container so SQLite disables wal_autocheckpoint
+# and delegates checkpoints cleanly to Litestream.
+#
+# Restore command:
+#   litestream restore -config deploy/litestream.yml -o /var/lib/payhex/payhex.db /var/lib/payhex/payhex.db
+#   payhex verify-db --data-dir /var/lib/payhex
+
+dbs:
+  - path: /var/lib/payhex/payhex.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_R2_BUCKET}
+        path: payhex/payhex.db
+        endpoint: ${LITESTREAM_R2_ENDPOINT}
+        region: auto
+        force-path-style: true
+        sync-interval: 5s
+        snapshot-interval: 1h
+        retention: 168h
+        validation-interval: 12h

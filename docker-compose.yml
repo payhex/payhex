@@ -1,0 +1,91 @@
+x-log-small: &log-small
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+
+services:
+  payhex:
+    image: payhex:v1
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: payhex
+    hostname: payhex
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    read_only: true
+    tmpfs: ["/tmp:noexec,nosuid,size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    # Explicit PAYHEX_* allowlist only: prevents Litestream R2 keys or tunnel tokens from leaking into payhex.
+    environment:
+      PAYHEX_DATA_DIR: /var/lib/payhex
+      PAYHEX_DEPLOYMENTS_FILE: /etc/payhex/deployments.json
+      PAYHEX_PUBLIC_ADDR: 0.0.0.0:8080
+      PAYHEX_ADMIN_ADDR: 0.0.0.0:8090
+      PAYHEX_PUBLIC_URL: ${PAYHEX_PUBLIC_URL:-http://127.0.0.1:8080}
+      PAYHEX_TRUST_CF_HEADERS: ${PAYHEX_TRUST_CF_HEADERS:-false}
+      PAYHEX_LITESTREAM: ${PAYHEX_LITESTREAM:-false}
+      PAYHEX_ENCRYPTION_KEY: ${PAYHEX_ENCRYPTION_KEY:-}
+      PAYHEX_ADMIN_AUTH_MODE: ${PAYHEX_ADMIN_AUTH_MODE:-local_totp}
+      PAYHEX_CF_ACCESS_TEAM_DOMAIN: ${PAYHEX_CF_ACCESS_TEAM_DOMAIN:-}
+      PAYHEX_CF_ACCESS_AUD: ${PAYHEX_CF_ACCESS_AUD:-}
+      PAYHEX_ADMIN_EMAILS: ${PAYHEX_ADMIN_EMAILS:-}
+      PAYHEX_ADMIN_EMAIL: ${PAYHEX_ADMIN_EMAIL:-admin@payhex.local}
+      PAYHEX_ADMIN_PASSWORD_HASH: ${PAYHEX_ADMIN_PASSWORD_HASH:-}
+      PAYHEX_ADMIN_TOTP_SECRET: ${PAYHEX_ADMIN_TOTP_SECRET:-}
+      PAYHEX_SAFE_OWNER: ${PAYHEX_SAFE_OWNER:-}
+      PAYHEX_EXECUTOR_KEY_FILE: ${PAYHEX_EXECUTOR_KEY_FILE:-}
+      PAYHEX_RPC_BSC: ${PAYHEX_RPC_BSC:-}
+      PAYHEX_RPC_ARBITRUM: ${PAYHEX_RPC_ARBITRUM:-}
+      PAYHEX_RPC_BASE: ${PAYHEX_RPC_BASE:-}
+      PAYHEX_RPC_POLYGON: ${PAYHEX_RPC_POLYGON:-}
+      PAYHEX_GOPLUS_APP_KEY: ${PAYHEX_GOPLUS_APP_KEY:-}
+      PAYHEX_GOPLUS_APP_SECRET: ${PAYHEX_GOPLUS_APP_SECRET:-}
+      PAYHEX_ALERT_WEBHOOK_URL: ${PAYHEX_ALERT_WEBHOOK_URL:-}
+      PAYHEX_TELEGRAM_BOT_TOKEN: ${PAYHEX_TELEGRAM_BOT_TOKEN:-}
+      PAYHEX_TELEGRAM_URGENT_CHAT_ID: ${PAYHEX_TELEGRAM_URGENT_CHAT_ID:-}
+      PAYHEX_TELEGRAM_NORMAL_CHAT_ID: ${PAYHEX_TELEGRAM_NORMAL_CHAT_ID:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./data:/var/lib/payhex
+      - ./deployments.json:/etc/payhex/deployments.json:ro
+      # Optional gas-only auto-sweep key (chmod 0600, authorized via VaultRegistry.setExecutor):
+      # - ./secrets/executor.key:/run/secrets/executor.key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null && wget -qO- http://127.0.0.1:8090/health/ready >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  # Continuous SQLite WAL replication to Cloudflare R2 / S3 (enable via `docker compose --profile r2 up -d`)
+  litestream:
+    image: litestream/litestream:0.3.13
+    container_name: payhex-litestream
+    profiles: ["r2"]
+    init: true
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:noexec,nosuid,size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["replicate", "-config", "/etc/litestream.yml"]
+    environment:
+      LITESTREAM_R2_BUCKET: ${LITESTREAM_R2_BUCKET:-payhex-backups}
+      LITESTREAM_R2_ENDPOINT: ${LITESTREAM_R2_ENDPOINT:-}
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./data:/var/lib/payhex
+      - ./deploy/litestream.yml:/etc/litestream.yml:ro
+    depends_on:
+      payhex: { condition: service_healthy }
+    logging: *log-small

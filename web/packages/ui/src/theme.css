@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@source "./";
+
+:root {
+  /* Apple × Stripe × Mercury Neutral Financial Canvas */
+  --ph-shell: #f7f8fa;
+  --ph-surface: #ffffff;
+  --ph-surface-muted: #f9fafb;
+  --ph-surface-hover: #f2f4f7;
+  --ph-border: #e6e8ec;
+  --ph-border-strong: #d0d5dd;
+
+  /* Typography Hierarchy */
+  --ph-ink: #111318;
+  --ph-ink-secondary: #4b5563;
+  --ph-ink-muted: #6b7280;
+  --ph-ink-faint: #9ca3af;
+
+  /* Primary Action (Ink Black) & Brand Accent (Cobalt Blue) */
+  --ph-action: #111318;
+  --ph-action-hover: #262a34;
+  --ph-primary: #155eef;
+  --ph-primary-hover: #004eeb;
+  --ph-primary-soft: #eff4ff;
+  --ph-primary-soft-ink: #155eef;
+
+  /* Semantic Status Tokens */
+  --ph-ok-bg: #ecfdf3;
+  --ph-ok-ink: #067647;
+  --ph-ok-dot: #17b26a;
+  --ph-warn-bg: #fffaeb;
+  --ph-warn-ink: #b54708;
+  --ph-warn-dot: #f79009;
+  --ph-danger-bg: #fef3f2;
+  --ph-danger-ink: #b42318;
+  --ph-danger-dot: #f04438;
+  --ph-info-bg: #eff4ff;
+  --ph-info-ink: #175cd3;
+  --ph-info-dot: #2e90fa;
+}
+
+body {
+  background-color: var(--ph-shell);
+  color: var(--ph-ink);
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Text",
+    "Segoe UI",
+    Roboto,
+    "PingFang SC",
+    "Hiragino Sans GB",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.font-mono-num {
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--ph-primary);
+  outline-offset: 1px;
+}

@@ -1,0 +1,2310 @@
+{
+  "components": {
+    "schemas": {
+      "ChainsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ChainsOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PublicChainOption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "CheckTxInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CheckTxInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "tx_hash"
+        ],
+        "type": "object"
+      },
+      "CheckTxResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CheckTxResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "matched_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pending_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/PendingTransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "matched_transfers",
+          "pending_transfers"
+        ],
+        "type": "object"
+      },
+      "CheckoutProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_code": {
+            "type": "string"
+          },
+          "confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "log_index": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tx_hash",
+          "log_index",
+          "chain_code",
+          "confirmations",
+          "min_confirmations"
+        ],
+        "type": "object"
+      },
+      "CreateDepInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreateDepInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "external_user_id": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "external_user_id"
+        ],
+        "type": "object"
+      },
+      "CreateLinkInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreateLinkInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "collect_email": {
+            "type": "boolean"
+          },
+          "collect_note": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expires_minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "type": "object"
+      },
+      "CreateOrderInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreateOrderInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "expires_minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "external_order_id": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "payer_email": {
+            "type": "string"
+          },
+          "payer_note": {
+            "type": "string"
+          },
+          "redirect_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_order_id",
+          "amount_usd"
+        ],
+        "type": "object"
+      },
+      "DepositAccountView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/DepositAccountView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "chains": {
+            "items": {
+              "$ref": "#/components/schemas/PublicChainOption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "credited_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "credited_usd": {
+            "type": "string"
+          },
+          "external_user_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pending_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/PendingTransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "quarantined_previous": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "external_user_id",
+          "metadata",
+          "address",
+          "quarantined_previous",
+          "credited_micro_usd",
+          "credited_usd",
+          "pending_transfers",
+          "chains",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "EVMTokenSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "checksum_contract": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "string"
+          },
+          "decimals": {
+            "format": "int32",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "contract",
+          "checksum_contract",
+          "decimals"
+        ],
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "description": "Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'",
+            "type": "string"
+          },
+          "message": {
+            "description": "Error message text",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value at the given location"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorModel": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ErrorModel.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "examples": [
+              "Property foo is required but is missing."
+            ],
+            "type": "string"
+          },
+          "errors": {
+            "description": "Optional list of individual error details",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "instance": {
+            "description": "A URI reference that identifies the specific occurrence of the problem.",
+            "examples": [
+              "https://example.com/error-log/abc123"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code",
+            "examples": [
+              400
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem type. This value should not change between occurrences of the error.",
+            "examples": [
+              "Bad Request"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "description": "A URI reference to human-readable documentation for the error.",
+            "examples": [
+              "https://example.com/errors/example"
+            ],
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KYTResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/KYTResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "summary",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "KytCheckInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/KytCheckInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "address"
+        ],
+        "type": "object"
+      },
+      "LinkOrderInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/LinkOrderInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LinkOrderOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/LinkOrderOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "checkout_url": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "public_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "public_token",
+          "checkout_url"
+        ],
+        "type": "object"
+      },
+      "ListLinksOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ListLinksOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentLinkView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "OnChainTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "block_hash": {
+            "type": "string"
+          },
+          "block_number": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from_address": {
+            "type": "string"
+          },
+          "log_index": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "raw_amount": {
+            "type": "string"
+          },
+          "to_address": {
+            "type": "string"
+          },
+          "token_contract": {
+            "type": "string"
+          },
+          "token_symbol": {
+            "type": "string"
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "tx_hash",
+          "log_index",
+          "block_number",
+          "block_hash",
+          "confirmations",
+          "token_symbol",
+          "token_contract",
+          "from_address",
+          "to_address",
+          "raw_amount",
+          "amount_micro_usd"
+        ],
+        "type": "object"
+      },
+      "PaymentLinkView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PaymentLinkView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "amount_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "collect_email": {
+            "type": "boolean"
+          },
+          "collect_note": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expires_minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "slug",
+          "title",
+          "description",
+          "url",
+          "collect_email",
+          "collect_note",
+          "redirect_url",
+          "expires_minutes",
+          "active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PaymentOrderView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PaymentOrderView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "amount_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "chains": {
+            "items": {
+              "$ref": "#/components/schemas/PublicChainOption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "checkout_url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "external_order_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "paid_at": {
+            "type": "string"
+          },
+          "paid_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_usd": {
+            "type": "string"
+          },
+          "payer_email": {
+            "type": "string"
+          },
+          "payer_note": {
+            "type": "string"
+          },
+          "pending_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/PendingTransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "remaining_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remaining_usd": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tolerance_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "external_order_id",
+          "metadata",
+          "status",
+          "address",
+          "amount_micro_usd",
+          "amount_usd",
+          "paid_micro_usd",
+          "paid_usd",
+          "remaining_micro_usd",
+          "remaining_usd",
+          "tolerance_micro_usd",
+          "expires_at",
+          "pending_transfers",
+          "transfers",
+          "chains",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PendingTransferView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "block_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "chain_code": {
+            "type": "string"
+          },
+          "confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "detected_at": {
+            "type": "string"
+          },
+          "from_address": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "log_index": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "owner_kind": {
+            "type": "string"
+          },
+          "raw_amount": {
+            "type": "string"
+          },
+          "receiver_id": {
+            "type": "string"
+          },
+          "to_address": {
+            "type": "string"
+          },
+          "token_contract": {
+            "type": "string"
+          },
+          "token_symbol": {
+            "type": "string"
+          },
+          "tx_hash": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "chain_code",
+          "tx_hash",
+          "log_index",
+          "receiver_id",
+          "owner_kind",
+          "owner_id",
+          "token_symbol",
+          "token_contract",
+          "from_address",
+          "to_address",
+          "block_number",
+          "confirmations",
+          "min_confirmations",
+          "raw_amount",
+          "amount_micro_usd",
+          "amount_usd",
+          "detected_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PublicChainOption": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "estimated_arrival": {
+            "type": "string"
+          },
+          "exchange_network_hint": {
+            "type": "string"
+          },
+          "explorer_base_url": {
+            "type": "string"
+          },
+          "min_confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "network_standard": {
+            "type": "string"
+          },
+          "recommended": {
+            "type": "boolean"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/EVMTokenSpec"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "chain_id",
+          "display_name",
+          "network_standard",
+          "exchange_network_hint",
+          "estimated_arrival",
+          "recommended",
+          "explorer_base_url",
+          "min_confirmations",
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "PublicCheckTxInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PublicCheckTxInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "tx_hash"
+        ],
+        "type": "object"
+      },
+      "PublicCheckoutView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PublicCheckoutView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "brand_logo_url": {
+            "type": "string"
+          },
+          "brand_name": {
+            "type": "string"
+          },
+          "chains": {
+            "items": {
+              "$ref": "#/components/schemas/PublicChainOption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string"
+          },
+          "paid_usd": {
+            "type": "string"
+          },
+          "pending_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutProgress"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "remaining_usd": {
+            "type": "string"
+          },
+          "simulation": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulation",
+          "order_id",
+          "brand_name",
+          "status",
+          "expired",
+          "address",
+          "amount_usd",
+          "paid_usd",
+          "remaining_usd",
+          "expires_at",
+          "pending_transfers",
+          "chains"
+        ],
+        "type": "object"
+      },
+      "PublicLinkView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PublicLinkView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "brand_logo_url": {
+            "type": "string"
+          },
+          "brand_name": {
+            "type": "string"
+          },
+          "collect_email": {
+            "type": "boolean"
+          },
+          "collect_note": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fixed_amount": {
+            "type": "boolean"
+          },
+          "simulation": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulation",
+          "slug",
+          "brand_name",
+          "title",
+          "fixed_amount",
+          "collect_email",
+          "collect_note"
+        ],
+        "type": "object"
+      },
+      "RotateDepInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/RotateDepInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TransferPageView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TransferPageView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TransferView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "type": "object"
+      },
+      "TransferView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount_usd": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "block_hash": {
+            "type": "string"
+          },
+          "block_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "can_approve": {
+            "type": "boolean"
+          },
+          "chain_code": {
+            "type": "string"
+          },
+          "closed_order": {
+            "type": "boolean"
+          },
+          "confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "credited_at": {
+            "type": "string"
+          },
+          "from_address": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kyt_detail_json": {
+            "type": "string"
+          },
+          "kyt_status": {
+            "type": "string"
+          },
+          "kyt_summary": {
+            "type": "string"
+          },
+          "log_index": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "manual_reason": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "owner_kind": {
+            "type": "string"
+          },
+          "raw_amount": {
+            "type": "string"
+          },
+          "receiver_id": {
+            "type": "string"
+          },
+          "review_note": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sweep_batch_id": {
+            "type": "string"
+          },
+          "swept_at": {
+            "type": "string"
+          },
+          "swept_tx_hash": {
+            "type": "string"
+          },
+          "to_address": {
+            "type": "string"
+          },
+          "token_contract": {
+            "type": "string"
+          },
+          "token_symbol": {
+            "type": "string"
+          },
+          "tx_hash": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "receiver_id",
+          "owner_kind",
+          "owner_id",
+          "chain_code",
+          "token_symbol",
+          "token_contract",
+          "tx_hash",
+          "log_index",
+          "from_address",
+          "to_address",
+          "block_number",
+          "block_hash",
+          "confirmations",
+          "raw_amount",
+          "amount_micro_usd",
+          "amount_usd",
+          "kyt_status",
+          "kyt_summary",
+          "kyt_detail_json",
+          "status",
+          "manual_reason",
+          "reviewed_by",
+          "review_note",
+          "swept_tx_hash",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "TxVerifyInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TxVerifyInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "expected_to": {
+            "type": "string"
+          },
+          "expected_token": {
+            "type": "string"
+          },
+          "min_micro_usd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "tx_hash"
+        ],
+        "type": "object"
+      },
+      "VerifyOutboundTxResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/VerifyOutboundTxResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_confirmations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/OnChainTransfer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "tx_hash": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verified",
+          "chain",
+          "tx_hash",
+          "confirmations",
+          "min_confirmations",
+          "transfers"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "ph_live_*",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Self-hosted, KYT-first, non-custodial EVM stablecoin payment gateway API.",
+    "title": "PayHex API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/public/v1/checkout/{token}": {
+      "get": {
+        "operationId": "public-get-checkout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCheckoutView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Fetch public buyer checkout state",
+        "tags": [
+          "Public Checkout"
+        ]
+      }
+    },
+    "/public/v1/checkout/{token}/check-tx": {
+      "post": {
+        "operationId": "public-check-checkout-tx",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicCheckTxInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCheckoutView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Buyer self-service transaction hash check",
+        "tags": [
+          "Public Checkout"
+        ]
+      }
+    },
+    "/public/v1/links/{slug}": {
+      "get": {
+        "operationId": "public-get-link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLinkView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Fetch public payment link details",
+        "tags": [
+          "Public Checkout"
+        ]
+      }
+    },
+    "/public/v1/links/{slug}/orders": {
+      "post": {
+        "operationId": "public-create-order-from-link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkOrderInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOrderOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start a new payment order from a no-code payment link",
+        "tags": [
+          "Public Checkout"
+        ]
+      }
+    },
+    "/v1/chains": {
+      "get": {
+        "operationId": "list-chains",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List enabled EVM chains and verified native stablecoins",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/deposit-accounts": {
+      "post": {
+        "operationId": "create-deposit-account",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDepInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositAccountView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Idempotently create or fetch a long-lived deposit account and active EVM address",
+        "tags": [
+          "Deposit Accounts"
+        ]
+      }
+    },
+    "/v1/deposit-accounts/{id}": {
+      "get": {
+        "operationId": "get-deposit-account",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositAccountView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a deposit account, active address, and credited totals",
+        "tags": [
+          "Deposit Accounts"
+        ]
+      }
+    },
+    "/v1/deposit-accounts/{id}/rotate": {
+      "post": {
+        "operationId": "rotate-deposit-address",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateDepInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositAccountView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Retire current deposit address and issue a fresh CREATE2 address",
+        "tags": [
+          "Deposit Accounts"
+        ]
+      }
+    },
+    "/v1/kyt/check": {
+      "post": {
+        "operationId": "check-address-kyt",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KytCheckInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KYTResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read-only Dual Fail-Closed KYT screening for an EVM address",
+        "tags": [
+          "Compliance Tools"
+        ]
+      }
+    },
+    "/v1/payment-links": {
+      "get": {
+        "operationId": "list-payment-links",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListLinksOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List payment links for the authenticated application",
+        "tags": [
+          "Payment Links"
+        ]
+      },
+      "post": {
+        "operationId": "create-payment-link",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLinkInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentLinkView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a no-code reusable payment link (/l/{slug})",
+        "tags": [
+          "Payment Links"
+        ]
+      }
+    },
+    "/v1/payment-orders": {
+      "post": {
+        "operationId": "create-payment-order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Idempotently create a fixed-amount payment order (keyed by external_order_id)",
+        "tags": [
+          "Payment Orders"
+        ]
+      }
+    },
+    "/v1/payment-orders/{id}": {
+      "get": {
+        "operationId": "get-payment-order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get payment order status, confirmed total, and confirming transfers",
+        "tags": [
+          "Payment Orders"
+        ]
+      }
+    },
+    "/v1/payment-orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancel-payment-order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel an unpaid open payment order",
+        "tags": [
+          "Payment Orders"
+        ]
+      }
+    },
+    "/v1/transfers": {
+      "get": {
+        "operationId": "list-transfers",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferPageView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cursor-paginated list of transfers belonging to the authenticated application",
+        "tags": [
+          "Transfers"
+        ]
+      }
+    },
+    "/v1/transfers/check": {
+      "post": {
+        "operationId": "check-transfer-tx",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckTxInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckTxResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Verify a 0x transaction hash on chain for immediate confirmation status or crediting",
+        "tags": [
+          "Transfers"
+        ]
+      }
+    },
+    "/v1/tx/verify": {
+      "post": {
+        "operationId": "verify-outbound-tx",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TxVerifyInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyOutboundTxResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read-only Quorum-verified check of an on-chain stablecoin transfer receipt",
+        "tags": [
+          "Compliance Tools"
+        ]
+      }
+    }
+  }
+}

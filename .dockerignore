@@ -1,0 +1,19 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+data
+payhex
+backend/payhex
+contracts/lib
+contracts/out
+contracts/cache
+contracts/broadcast
+.DS_Store
+
+# The public website is built independently of the gateway image (keep only package.json for pnpm workspace lockfile).
+web/apps/site/*
+!web/apps/site/package.json
+output

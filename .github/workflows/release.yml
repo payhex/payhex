@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  binaries:
+    name: Build & Publish Binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Build embedded Checkout & Admin UIs
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:checkout && pnpm build:admin
+
+      - name: Verify Go vet & tests before release
+        run: |
+          go vet -C backend ./...
+          go test -C backend -count=1 ./...
+
+      - name: Cross-compile zero-CGO static binaries
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "${VERSION}" ] || [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          mkdir -p dist
+          for target in "linux/amd64" "linux/arm64" "darwin/arm64"; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            OUT_DIR="dist/payhex_${VERSION}_${GOOS}_${GOARCH}"
+            mkdir -p "${OUT_DIR}"
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+              go build -C backend -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+              -o "../${OUT_DIR}/payhex" ./cmd/payhex
+            cp LICENSE NOTICE README.md README.zh-CN.md "${OUT_DIR}/"
+            tar -C dist -czf "dist/payhex_${VERSION}_${GOOS}_${GOARCH}.tar.gz" "payhex_${VERSION}_${GOOS}_${GOARCH}"
+            rm -rf "${OUT_DIR}"
+          done
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+
+  docker:
+    name: Publish Multi-Arch Docker Image
+    runs-on: ubuntu-latest
+    needs: binaries
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !contains(github.ref_name, '-') }}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

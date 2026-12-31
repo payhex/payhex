@@ -1,0 +1,21 @@
+{
+  "name": "payhex-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "gen:api-types": "go run -C backend ./cmd/genopenapi -spec public -out ../docs/openapi.json && go run -C backend ./cmd/genopenapi -spec admin -out /tmp/payhex-admin-openapi.json && pnpm exec openapi-typescript docs/openapi.json -o web/packages/shared/src/generated.d.ts && pnpm exec openapi-typescript /tmp/payhex-admin-openapi.json -o web/packages/shared/src/admin/generated.d.ts && rm -f /tmp/payhex-admin-openapi.json",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r --if-present build",
+    "build:checkout": "pnpm --filter @payhex/checkout build",
+    "build:admin": "pnpm --filter @payhex/admin build",
+    "dev:checkout": "pnpm --filter @payhex/checkout dev",
+    "dev:admin": "pnpm --filter @payhex/admin dev"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^6.0.3"
+  }
+}

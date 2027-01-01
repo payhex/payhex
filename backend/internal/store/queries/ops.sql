@@ -4,7 +4,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListAuditLogsCursor :many
 SELECT * FROM audit_logs
-WHERE (CAST(sqlc.arg(action_prefix) AS TEXT) = '' OR action LIKE CAST(sqlc.arg(action_prefix) AS TEXT) || '%')
+WHERE (CAST(sqlc.arg(audit_id) AS TEXT) = '' OR id = CAST(sqlc.arg(audit_id) AS TEXT))
+  AND (CAST(sqlc.arg(action_prefix) AS TEXT) = '' OR action LIKE CAST(sqlc.arg(action_prefix) AS TEXT) || '%')
   AND (CAST(sqlc.arg(cursor_at) AS TEXT) = '' OR created_at < CAST(sqlc.arg(cursor_at) AS TEXT) OR (created_at = CAST(sqlc.arg(cursor_at) AS TEXT) AND id < CAST(sqlc.arg(cursor_id) AS TEXT)))
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(limit_n);

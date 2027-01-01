@@ -720,7 +720,7 @@ func (s *Service) ListPendingTransfers(ctx context.Context, appID string, limit 
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	rows, err := s.store.Read(ctx).ListRecentPendingTransfers(ctx, store.ListRecentPendingTransfersParams{AppID: appID, LimitN: int64(limit)})
+	rows, err := s.store.Read(ctx).ListRecentPendingTransfers(ctx, store.ListRecentPendingTransfersParams{AppID: strings.TrimSpace(appID), LimitN: int64(limit)})
 	if err != nil {
 		return nil, err
 	}

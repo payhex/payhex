@@ -33,7 +33,7 @@ import (
 	"github.com/pquerna/otp/totp"
 )
 
-var version = "1.1.0"
+var version = "1.1.1"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))

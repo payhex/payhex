@@ -14,6 +14,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   const appId = useAppScope();
   const navigate = useNavigate();
   const { t } = useAdminI18n();
+  const results = React.useRef<HTMLDivElement>(null);
   const [raw, setRaw] = React.useState("");
   const [debounced, setDebounced] = React.useState("");
 
@@ -45,6 +46,21 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   const deposits = searchQ.data?.deposit_accounts ?? [];
   const hasAny = transfers.length > 0 || orders.length > 0 || deposits.length > 0;
 
+  function move(e: React.KeyboardEvent) {
+    if (e.nativeEvent.isComposing || raw.trim() !== debounced) return;
+    const choices = Array.from(results.current?.querySelectorAll("button") ?? []);
+    const index = choices.findIndex((node) => node === e.target);
+    if (e.key === "Enter" && index < 0 && choices.length) {
+      e.preventDefault();
+      choices[0].click();
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const next = index + (e.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) results.current?.parentElement?.querySelector("input")?.focus();
+    else choices[next]?.focus();
+  }
+
   function go(path: string) {
     onOpenChange(false);
     navigate(path);
@@ -55,6 +71,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
       <div className="flex items-center gap-2.5 border-b border-[var(--ph-border)] px-4 py-3">
         <Search className="h-4 w-4 shrink-0 text-[var(--ph-ink-faint)]" />
         <input
+          onKeyDown={move}
           autoFocus
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
@@ -75,10 +92,12 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
         </kbd>
       </div>
 
-      <div className="overflow-y-auto p-2">
+      <div ref={results} onKeyDown={move} className="overflow-y-auto p-2">
         {debounced.length < 2 ? (
           <p className="px-3 py-8 text-center text-xs text-[var(--ph-ink-muted)]">{t.searchEmpty}</p>
-        ) : searchQ.isError ? <QueryFailure query={searchQ} /> : searchQ.isLoading ? (
+        ) : searchQ.isError ? (
+          <QueryFailure query={searchQ} />
+        ) : searchQ.isLoading ? (
           <p className="px-3 py-8 text-center text-xs text-[var(--ph-ink-muted)]">{t.loading}</p>
         ) : !hasAny ? (
           <p className="px-3 py-8 text-center text-xs text-[var(--ph-ink-muted)]">{t.searchNoResults}</p>
@@ -93,7 +112,9 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                   <button
                     key={tx.id}
                     type="button"
-                    onClick={() => go(`/transfers?q=${encodeURIComponent(tx.tx_hash)}`)}
+                    onClick={() =>
+                      go(`/transfers?q=${encodeURIComponent(tx.tx_hash)}&inspect=${encodeURIComponent(tx.id)}`)
+                    }
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-[var(--ph-surface-hover)] cursor-pointer"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -126,7 +147,11 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                   <button
                     key={ord.id}
                     type="button"
-                    onClick={() => go(`/orders?q=${encodeURIComponent(ord.external_order_id || ord.id)}`)}
+                    onClick={() =>
+                      go(
+                        `/orders?q=${encodeURIComponent(ord.external_order_id || ord.id)}&inspect=${encodeURIComponent(ord.id)}`,
+                      )
+                    }
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-[var(--ph-surface-hover)] cursor-pointer"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -157,15 +182,17 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                   <button
                     key={dep.id}
                     type="button"
-                    onClick={() => go(`/accounts?q=${encodeURIComponent(dep.external_user_id)}`)}
+                    onClick={() =>
+                      go(
+                        `/accounts?q=${encodeURIComponent(dep.external_user_id)}&inspect=${encodeURIComponent(dep.id)}`,
+                      )
+                    }
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-[var(--ph-surface-hover)] cursor-pointer"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--ph-ink-muted)]" />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-[var(--ph-ink)]">
-                          {dep.external_user_id}
-                        </div>
+                        <div className="truncate text-xs font-medium text-[var(--ph-ink)]">{dep.external_user_id}</div>
                         <div className="truncate font-mono-num text-[11px] text-[var(--ph-ink-muted)]">
                           {shortHash(dep.active_address, 8, 6)} · {dep.app_name}
                         </div>

@@ -478,6 +478,7 @@ export function EmptyState({
 export function Modal({
   open,
   onOpenChange,
+  closeLabel = "Close",
   title,
   description,
   size = "md",
@@ -485,6 +486,7 @@ export function Modal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  closeLabel?: string;
   title: string;
   description?: string;
   size?: "sm" | "md" | "lg";
@@ -510,7 +512,7 @@ export function Modal({
               <Dialog.Title className="text-[15px] font-semibold text-[var(--ph-ink)]">{title}</Dialog.Title>
               {description && <p className="mt-0.5 text-xs text-[var(--ph-ink-muted)]">{description}</p>}
             </div>
-            <Dialog.Close className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--ph-ink-muted)] hover:bg-[var(--ph-surface-hover)] hover:text-[var(--ph-ink)] cursor-pointer">
+            <Dialog.Close aria-label={closeLabel} className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ph-ink-muted)] hover:bg-[var(--ph-surface-hover)] hover:text-[var(--ph-ink)] cursor-pointer">
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
@@ -524,6 +526,7 @@ export function Modal({
 export function Drawer({
   open,
   onOpenChange,
+  closeLabel = "Close",
   title,
   subtitle,
   width = "w-[min(94vw,460px)]",
@@ -532,6 +535,7 @@ export function Drawer({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  closeLabel?: string;
   title: string;
   subtitle?: React.ReactNode;
   width?: string;
@@ -553,7 +557,7 @@ export function Drawer({
               <Dialog.Title className="truncate text-[15px] font-semibold text-[var(--ph-ink)]">{title}</Dialog.Title>
               {subtitle && <div className="mt-1 text-xs text-[var(--ph-ink-muted)]">{subtitle}</div>}
             </div>
-            <Dialog.Close className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--ph-ink-muted)] hover:bg-[var(--ph-surface-hover)] hover:text-[var(--ph-ink)] cursor-pointer">
+            <Dialog.Close aria-label={closeLabel} className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ph-ink-muted)] hover:bg-[var(--ph-surface-hover)] hover:text-[var(--ph-ink)] cursor-pointer">
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>

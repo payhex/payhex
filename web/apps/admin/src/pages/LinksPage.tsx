@@ -114,7 +114,7 @@ export function LinksPage() {
           <EmptyState icon={<Link2 className="h-5 w-5" />} title={t.noData} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="grouped-table w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
                   <th className="px-4 py-2.5">{t.colLinkTitle}</th>
@@ -128,32 +128,32 @@ export function LinksPage() {
               <tbody className="divide-y divide-[var(--ph-border)]">
                 {links.map((lnk) => (
                   <tr key={lnk.id} className="hover:bg-[var(--ph-surface-muted)]/60">
-                    <td className="px-4 py-3">
+                    <td data-label={t.colLinkTitle} className="px-4 py-3">
                       <div className="font-medium text-[var(--ph-ink)]">{lnk.title}</div>
                       {lnk.description && (
                         <div className="max-w-xs truncate text-xs text-[var(--ph-ink-muted)]">{lnk.description}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
+                    <td data-label={t.colSlug} className="px-4 py-3 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
                       /l/{lnk.slug}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[var(--ph-ink-secondary)]">
+                    <td data-label={t.colApp} className="px-4 py-3 text-xs text-[var(--ph-ink-secondary)]">
                       {appNameMap[lnk.app_id] ?? shortHash(lnk.app_id)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td data-label={t.colAmount} className="px-4 py-3 text-right">
                       {lnk.amount_micro_usd ? (
                         <MoneyAmount micro={lnk.amount_micro_usd} className="text-[13px] font-medium" />
                       ) : (
                         <Badge tone="neutral">{t.openAmountBadge}</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label={t.colActive} className="px-4 py-3">
                       <Switch
                         checked={lnk.active}
                         onCheckedChange={(v) => toggleMut.mutate({ id: lnk.id, active: v })}
                       />
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td data-label={t.actions} className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <CopyButton value={lnk.url} label={t.copy} />
                         <a

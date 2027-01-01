@@ -281,7 +281,7 @@ export function AppsPage() {
           <EmptyState icon={<AppWindow className="h-5 w-5" />} title={t.noData} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="grouped-table w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
                   <th className="px-5 py-2.5">{t.appName}</th>
@@ -299,15 +299,15 @@ export function AppsPage() {
                     onClick={() => openEditor(a)}
                     className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/70"
                   >
-                    <td className="px-5 py-3">
+                    <td data-label={t.appName} className="px-5 py-3">
                       <button type="button" className="cursor-pointer font-medium text-[var(--ph-ink)] hover:underline"
                         onClick={e => { e.stopPropagation(); openEditor(a); }}>{a.name}</button>
                       <div className="font-mono-num text-[11px] text-[var(--ph-ink-faint)]">{a.id}</div>
                     </td>
-                    <td className="px-4 py-3 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
+                    <td data-label={t.apiKeyCol} className="px-4 py-3 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
                       {a.api_key_prefix}…
                     </td>
-                    <td className="px-4 py-3 max-w-[240px]">
+                    <td data-label={t.webhookUrl} className="px-4 py-3 max-w-[240px]">
                       <div className="truncate font-mono-num text-xs text-[var(--ph-ink-muted)]">
                         {a.webhook_url || "—"}
                       </div>
@@ -315,16 +315,16 @@ export function AppsPage() {
                         <Badge tone="info" className="mt-1">{t.webhookGraceBadge}</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td data-label={t.minDepositUsd} className="px-4 py-3 text-right">
                       <MoneyAmount micro={a.min_deposit_micro_usd} className="text-xs font-medium" />
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label={t.checkoutCol} className="px-4 py-3">
                       {a.hosted_checkout_enabled && <div className="mb-1 max-w-44 truncate font-medium">{a.brand_name || t.brandNeutral}</div>}
                       <Badge tone={a.hosted_checkout_enabled ? "info" : "neutral"}>
                         {a.hosted_checkout_enabled ? t.hostedBadge : t.headlessBadge}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3">
+                    <td data-label={t.status} className="px-5 py-3">
                       <StatusBadge status={a.status} />
                     </td>
                   </tr>

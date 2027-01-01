@@ -22,6 +22,7 @@ import (
 const walAlertThresholdBytes int64 = 64 << 20 // 64 MiB
 
 func (s *Service) Overview(ctx context.Context, appID string) (OverviewView, error) {
+	appID = strings.TrimSpace(appID)
 	settings, err := s.GetSettings(ctx)
 	if err != nil {
 		return OverviewView{}, err
@@ -379,7 +380,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actor, clientIP string, in
 	return s.GetSettings(ctx)
 }
 
-func (s *Service) ListAuditLogs(ctx context.Context, actionPrefix, cursor string, limit int) (AuditLogPageView, error) {
+func (s *Service) ListAuditLogs(ctx context.Context, actionPrefix, auditID, cursor string, limit int) (AuditLogPageView, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
@@ -390,6 +391,7 @@ func (s *Service) ListAuditLogs(ctx context.Context, actionPrefix, cursor string
 		}
 	}
 	rows, err := s.store.Read(ctx).ListAuditLogsCursor(ctx, store.ListAuditLogsCursorParams{
+		AuditID:      strings.TrimSpace(auditID),
 		ActionPrefix: strings.TrimSpace(actionPrefix),
 		CursorAt:     curAt,
 		CursorID:     curID,

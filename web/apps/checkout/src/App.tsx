@@ -11,6 +11,7 @@ import {
   Copy,
   Globe2,
   LoaderCircle,
+  Maximize2,
   Wallet,
   WifiOff,
 } from "lucide-react";
@@ -160,6 +161,44 @@ function Placeholder({
       )}
     </main>
   );
+}
+
+// Keep one action and one tab stop. Observe its normal position so docking
+// never changes the geometry used to decide whether it is visible.
+function PaymentAction({ children, amount, network, onClick, embed }: {
+  children: React.ReactNode; amount: string; network: string; onClick: () => void; embed: boolean;
+}) {
+  const anchor = React.useRef<HTMLDivElement>(null);
+  const [dock, setDock] = React.useState(false);
+  React.useEffect(() => {
+    if (embed || !anchor.current || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setDock(entry.intersectionRatio < .95), { threshold: [.95] });
+    observer.observe(anchor.current);
+    return () => observer.disconnect();
+  }, [embed]);
+  return <div className="pay-anchor" ref={anchor}>
+    <div className={cn("pay-control", dock && !embed && "is-docked")}>
+      <div aria-hidden="true"><strong>{amount}</strong><small>{network}</small></div>
+      <button type="button" className="pay-action" onClick={onClick}>{children}</button>
+    </div>
+  </div>;
+}
+
+function AddressCode({ address, route, locale }: { address: string; route: string; locale: Locale }) {
+  const [open, setOpen] = React.useState(false);
+  const t = useDict(locale);
+  return <>
+    <button className="pay-qr" type="button" aria-label={t.enlargeCode} onClick={() => setOpen(true)}>
+      <QrCode value={address} size={150}/>
+      <span><Maximize2 size={15}/><span className="qr-enlarge">{t.enlargeCode}</span><span className="qr-show">{t.showCode}</span></span>
+    </button>
+    <Modal closeLabel={t.close} open={open} onOpenChange={setOpen} title={route} size="sm">
+      <div className="expanded-qr">
+        <QrCode value={address} size={306}/>
+        <code dir="ltr">{address}</code>
+      </div>
+    </Modal>
+  </>;
 }
 
 function CheckoutPage({ locale, setLocale }: LanguageProps) {
@@ -415,12 +454,12 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
               {t.change}
             </button>
           </div>
-          {!checkout.simulation && <QrCode value={checkout.address} size={150} />}
+          {!checkout.simulation && <AddressCode key={routeKey} locale={locale} address={checkout.address} route={network + " · " + activeSym} />}
           <code dir="ltr">{checkout.address}</code>
-          <button type="button" className="pay-action" onClick={onCopyAddress}>
+          <PaymentAction amount={amount + " " + activeSym} network={network} embed={embed} onClick={onCopyAddress}>
             {copiedAddr ? <Check size={17} /> : <Copy size={17} />}
             {copiedAddr ? t.copied : t.copyAddr}
-          </button>
+          </PaymentAction>
           {copyError && (
             <p className="pay-notice" role="alert">
               {t.manualCopy}
@@ -485,16 +524,14 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
             {t.selectHint}
             {activeChain.estimated_arrival ? ` · ${activeChain.estimated_arrival}` : ""}
           </p>
-          <button
-            type="button"
-            className="pay-action"
+          <PaymentAction amount={amount + " " + activeSym} network={network} embed={embed}
             onClick={() => {
               setCopyError(false);
               setConfirmedRoute(routeKey);
             }}
           >
             {t.continuePay}
-          </button>
+          </PaymentAction>
         </>
       )}
       {!canPay && !isPaid && Number(checkout.paid_usd) > 0 && (
@@ -519,7 +556,7 @@ function CheckoutPage({ locale, setLocale }: LanguageProps) {
         {t.paymentRef} <span>{checkout.order_id}</span>
       </div>
 
-      <Modal open={txModalOpen} onOpenChange={setTxModalOpen} title={t.checkTxTitle} size="sm">
+      <Modal closeLabel={t.close} open={txModalOpen} onOpenChange={setTxModalOpen} title={t.checkTxTitle} size="sm">
         <form onSubmit={onCheckTx} className="space-y-3.5">
           <label className="block text-xs font-medium text-[var(--ph-ink-secondary)]">
             {t.sentNetwork}

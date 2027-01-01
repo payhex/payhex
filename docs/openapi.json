@@ -1429,7 +1429,7 @@
   "info": {
     "description": "Self-hosted, KYT-first, non-custodial EVM stablecoin payment gateway API.",
     "title": "PayHex API",
-    "version": "1.0.0"
+    "version": "1.1.1"
   },
   "openapi": "3.1.0",
   "paths": {

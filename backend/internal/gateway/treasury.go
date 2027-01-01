@@ -24,6 +24,7 @@ const (
 )
 
 func (s *Service) SweepSummary(ctx context.Context, appID string) (SweepSummaryView, error) {
+	appID = strings.TrimSpace(appID)
 	rows, err := s.store.Read(ctx).SummarizeSweepableGroups(ctx, 0)
 	if err != nil {
 		return SweepSummaryView{}, err
@@ -499,10 +500,24 @@ func toSweepBatchView(b store.SweepBatch) SweepBatchView {
 	}
 }
 
+func (s *Service) AdminSweepBatch(ctx context.Context, appID, id string) (SweepBatchView, error) {
+	appID = strings.TrimSpace(appID)
+	id = strings.TrimSpace(id)
+	row, err := s.store.Read(ctx).GetSweepBatchByID(ctx, id)
+	if store.IsNotFound(err) || (err == nil && appID != "" && row.AppID != appID) {
+		return SweepBatchView{}, kit.NotFound("Sweep batch not found")
+	}
+	if err != nil {
+		return SweepBatchView{}, err
+	}
+	return toSweepBatchView(row), nil
+}
+
 func (s *Service) ListSweepBatches(ctx context.Context, appID string, chainCode, status string, limit int) ([]SweepBatchView, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	status = strings.ToLower(strings.TrimSpace(status))
 	var staleBefore string
 	if status == "needs_attention" {
 		staleBefore = time.Now().UTC().Add(-pendingStaleWindow).Format(time.RFC3339)
@@ -510,9 +525,9 @@ func (s *Service) ListSweepBatches(ctx context.Context, appID string, chainCode,
 	}
 	rows, err := s.store.Read(ctx).ListSweepBatches(ctx, store.ListSweepBatchesParams{
 		StaleBefore: staleBefore,
-		AppID:       appID,
+		AppID:       strings.TrimSpace(appID),
 		ChainCode:   strings.ToLower(strings.TrimSpace(chainCode)),
-		Status:      strings.ToLower(strings.TrimSpace(status)),
+		Status:      status,
 		LimitN:      int64(limit),
 	})
 	if err != nil {

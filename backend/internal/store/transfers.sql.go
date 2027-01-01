@@ -1126,11 +1126,11 @@ func (q *Queries) TransferNotifications(ctx context.Context, arg TransferNotific
 }
 
 const transferReviews = `-- name: TransferReviews :many
-SELECT action, actor, created_at, detail_json
+SELECT id, action, actor, created_at, detail_json
 FROM audit_logs
 WHERE (entity_type = 'transfer' AND entity_id = CAST(?1 AS TEXT))
    OR (entity_type = 'payment_order' AND entity_id = CAST(?2 AS TEXT)
-       AND action IN ('orders.fulfill', 'orders.recover'))
+       AND action IN ('orders.fulfill', 'orders.recover', 'orders.force_mark_paid'))
 ORDER BY created_at, id
 `
 
@@ -1140,6 +1140,7 @@ type TransferReviewsParams struct {
 }
 
 type TransferReviewsRow struct {
+	ID         string
 	Action     string
 	Actor      string
 	CreatedAt  string
@@ -1156,6 +1157,7 @@ func (q *Queries) TransferReviews(ctx context.Context, arg TransferReviewsParams
 	for rows.Next() {
 		var i TransferReviewsRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Action,
 			&i.Actor,
 			&i.CreatedAt,

@@ -213,11 +213,11 @@ WHERE app_id = sqlc.arg(app_id) AND event_id IN (
 ORDER BY updated_at, id;
 
 -- name: TransferReviews :many
-SELECT action, actor, created_at, detail_json
+SELECT id, action, actor, created_at, detail_json
 FROM audit_logs
 WHERE (entity_type = 'transfer' AND entity_id = CAST(sqlc.arg(transfer_id) AS TEXT))
    OR (entity_type = 'payment_order' AND entity_id = CAST(sqlc.arg(order_id) AS TEXT)
-       AND action IN ('orders.fulfill', 'orders.recover'))
+       AND action IN ('orders.fulfill', 'orders.recover', 'orders.force_mark_paid'))
 ORDER BY created_at, id;
 
 -- name: GetAdminTransfer :one

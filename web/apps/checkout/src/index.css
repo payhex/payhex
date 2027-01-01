@@ -67,3 +67,47 @@
 .embedded .pay-language, .embedded .pay-back { top: 12px; }
 .embedded .pay-amount { font-size: 30px; }
 .embedded .pay-reference { margin-top: 2px; }
+
+.pay-anchor { width: 100%; min-height: 50px; }
+.pay-control > div { display: none; }
+.pay-qr { display: grid; justify-items: center; gap: 6px; color: #595963; font-size: 12px; border-radius: 14px; }
+.pay-qr .qr-show { display: none; }
+.pay-qr > span { display: flex; gap: 6px; align-items: center; }
+.expanded-qr { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.expanded-qr svg { width: min(306px, 68vw, 48vh); height: auto; }
+.expanded-qr code { font-size: 13px; max-width: 26ch; word-break: break-all; }
+.pay-stage :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .pay-stage:not(.embedded) .pay-sheet { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .pay-control.is-docked {
+    position: fixed; bottom: 0; inset-inline: 0; z-index: 10;
+    display: grid; align-items: center; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(45%, auto);
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); text-align: left;
+    background: #fffffff5; backdrop-filter: blur(20px); border-top: 1px solid #0001;
+  }
+  .pay-control.is-docked > div { display: grid; gap: 2px; }
+  .pay-control.is-docked small { color: #66666c; font-size: 12px; }
+  .pay-control.is-docked button { min-height: 46px; font-size: 14px; padding: 5px 14px; }
+  .pay-control.is-docked strong { font-size: 14px; font-weight: 600; }
+  .pay-check { scroll-margin-bottom: 92px; }
+}
+@media (max-width: 520px) and (max-height: 735px) {
+  .pay-stage:not(.embedded) .pay-sheet { padding-top: 22px; }
+  .pay-mark { width: 44px; height: 44px; font-size: 22px; }
+  .pay-identity { gap: 6px; }
+  .pay-total { margin: 16px 0; }
+  .pay-row { min-height: 49px; }
+  .pay-qr { display: flex; padding: 10px 14px; gap: 12px; color: var(--accent); background: var(--group); font-size: 14px; }
+  .pay-qr > div, .pay-qr .qr-enlarge { display: none; }
+  .pay-qr .qr-show { display: inline; }
+  .pay-route { margin-bottom: 10px; }
+  .pay-transfer code { margin-block: 10px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-stage * { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .pay-stage:not(.embedded) { padding-top: env(safe-area-inset-top); }
+  .pay-stage:not(.embedded) .pay-sheet:has(.is-docked) { padding-bottom: calc(94px + env(safe-area-inset-bottom)); }
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/payhex/payhex/backend/internal/kit"
 	"github.com/payhex/payhex/backend/internal/store"
@@ -17,6 +18,7 @@ type TransferActivityView struct {
 	Notifications []NotificationActivity `json:"notifications"`
 }
 type ReviewActivity struct {
+	ID        string `json:"id"`
 	Action    string `json:"action"`
 	Actor     string `json:"actor"`
 	CreatedAt string `json:"created_at"`
@@ -34,6 +36,8 @@ type NotificationActivity struct {
 
 func (s *Service) TransferActivity(ctx context.Context, appID, id string) (TransferActivityView, error) {
 	var out TransferActivityView
+	appID = strings.TrimSpace(appID)
+	id = strings.TrimSpace(id)
 	q := s.store.Read(ctx)
 	row, err := q.GetAdminTransfer(ctx, id)
 	if store.IsNotFound(err) || (err == nil && appID != "" && row.Transfer.AppID != appID) {
@@ -63,8 +67,10 @@ func (s *Service) TransferActivity(ctx context.Context, appID, id string) (Trans
 			if json.Unmarshal([]byte(r.DetailJson), &detail) != nil || !slices.Contains(detail.Transfers, id) {
 				continue
 			}
+		} else if r.Action == "orders.force_mark_paid" && t.Status != TransferStatusCredited {
+			continue
 		}
-		out.Reviews = append(out.Reviews, ReviewActivity{Action: r.Action, Actor: r.Actor, CreatedAt: r.CreatedAt})
+		out.Reviews = append(out.Reviews, ReviewActivity{ID: r.ID, Action: r.Action, Actor: r.Actor, CreatedAt: r.CreatedAt})
 	}
 	notifications, err := q.TransferNotifications(ctx, store.TransferNotificationsParams{TransferID: id, AppID: t.AppID, OrderID: orderID})
 	if err != nil {
@@ -90,7 +96,7 @@ func (s *Service) ReviewQueue(ctx context.Context, appID, reason string, minAmou
 	}
 	at, id, _ := store.DecodeCursor(cursor)
 	rows, err := s.store.Read(ctx).ListReviewQueue(ctx, store.ListReviewQueueParams{
-		AppID: appID, Reason: reason, MinAmount: minAmount, MaxAmount: maxAmount, CursorAt: at, CursorID: id, LimitN: int64(limit + 1),
+		AppID: strings.TrimSpace(appID), Reason: strings.TrimSpace(reason), MinAmount: minAmount, MaxAmount: maxAmount, CursorAt: at, CursorID: id, LimitN: int64(limit + 1),
 	})
 	if err != nil {
 		return out, err

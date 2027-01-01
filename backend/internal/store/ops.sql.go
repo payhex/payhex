@@ -290,13 +290,15 @@ func (q *Queries) LedgerCounts(ctx context.Context) (LedgerCountsRow, error) {
 
 const listAuditLogsCursor = `-- name: ListAuditLogsCursor :many
 SELECT id, actor, "action", entity_type, entity_id, detail_json, client_ip, created_at FROM audit_logs
-WHERE (CAST(?1 AS TEXT) = '' OR action LIKE CAST(?1 AS TEXT) || '%')
-  AND (CAST(?2 AS TEXT) = '' OR created_at < CAST(?2 AS TEXT) OR (created_at = CAST(?2 AS TEXT) AND id < CAST(?3 AS TEXT)))
+WHERE (CAST(?1 AS TEXT) = '' OR id = CAST(?1 AS TEXT))
+  AND (CAST(?2 AS TEXT) = '' OR action LIKE CAST(?2 AS TEXT) || '%')
+  AND (CAST(?3 AS TEXT) = '' OR created_at < CAST(?3 AS TEXT) OR (created_at = CAST(?3 AS TEXT) AND id < CAST(?4 AS TEXT)))
 ORDER BY created_at DESC, id DESC
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListAuditLogsCursorParams struct {
+	AuditID      string
 	ActionPrefix string
 	CursorAt     string
 	CursorID     string
@@ -305,6 +307,7 @@ type ListAuditLogsCursorParams struct {
 
 func (q *Queries) ListAuditLogsCursor(ctx context.Context, arg ListAuditLogsCursorParams) ([]AuditLog, error) {
 	rows, err := q.db.QueryContext(ctx, listAuditLogsCursor,
+		arg.AuditID,
 		arg.ActionPrefix,
 		arg.CursorAt,
 		arg.CursorID,

@@ -1,6 +1,7 @@
+import { useFilter, useInspection, Workbench, Inspector } from "../components/Workbench";
 import { useAppScope, scopeParams } from "../lib/scope";
 import { QueryFailure } from "../components/QueryFailure";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, Shield, SlidersHorizontal, Wallet, Wrench } from "lucide-react";
@@ -61,7 +62,7 @@ export function TreasuryPage() {
   const [standaloneTxHash, setStandaloneTxHash] = React.useState("");
   const [standaloneNote, setStandaloneNote] = React.useState("");
   const [standaloneAckCrossChain, setStandaloneAckCrossChain] = React.useState(false);
-  const [selectedBatch, setSelectedBatch] = React.useState<SweepBatchView | null>(null);
+  const view = useInspection();
   const [resolveBatch, setResolveBatch] = React.useState<SweepBatchView | null>(null);
   const [resolveTxHash, setResolveTxHash] = React.useState("");
   const [resolveNote, setResolveNote] = React.useState("");
@@ -69,8 +70,7 @@ export function TreasuryPage() {
   const navigate = useNavigate();
   const { tab } = useParams();
   const history = tab === "history";
-  const [params, setParams] = useSearchParams();
-  const batchStatusFilter = params.get("status") ?? "";
+  const [batchStatusFilter, setBatchStatusFilter] = useFilter("status");
 
   const summaryQ = useQuery({
     enabled: !history,
@@ -89,6 +89,19 @@ export function TreasuryPage() {
       ).data ?? [],
   });
 
+  const batches = batchesQ.data ?? [];
+  const inList = batches.find((item) => item.id === view.id);
+  const restored = useQuery({
+    queryKey: ["admin-sweep-batches", appId, { record: view.id }],
+    enabled: history && Boolean(view.id && !inList && batchesQ.isSuccess),
+    queryFn: async () =>
+      unwrap(
+        await adminApi.GET("/admin/v1/sweeps/batches/{id}", {
+          params: { path: { id: view.id }, query: { app_id: appId || undefined } },
+        }),
+      ),
+  });
+  const selectedBatch = inList ?? restored.data;
   const evidenceQ = useQuery({
     queryKey: ["admin-sweep-evidence", selectedBatch?.id],
     enabled: Boolean(selectedBatch) && selectedBatch?.status !== "voided",
@@ -265,9 +278,8 @@ export function TreasuryPage() {
 
   const summary = summaryQ.data;
   const groups = summary?.groups ?? [];
-  const batches = batchesQ.data ?? [];
 
-  const failed = [history ? batchesQ : summaryQ, appsQ, settingsQ].find(q => q.isError);
+  const failed = [history ? batchesQ : summaryQ, appsQ, settingsQ].find((q) => q.isError);
   if (failed) return <QueryFailure query={failed} />;
 
   return (
@@ -389,7 +401,7 @@ export function TreasuryPage() {
               <EmptyState icon={<Wallet className="h-5 w-5" />} title={t.noCleanPool} description={t.noCleanPoolSub} />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[13px]">
+                <table className="grouped-table w-full border-collapse text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
                       <th className="px-5 py-2.5">{t.colApp}</th>
@@ -406,23 +418,31 @@ export function TreasuryPage() {
                         key={`${g.app_id}-${g.chain_code}-${g.token_symbol}`}
                         className="hover:bg-[var(--ph-surface-muted)]/60"
                       >
-                        <td className="px-5 py-3 text-xs font-medium text-[var(--ph-ink)]">
+                        <td data-label={t.colApp} className="px-5 py-3 text-xs font-medium text-[var(--ph-ink)]">
                           {appNameMap[g.app_id] ?? shortHash(g.app_id)}
-                          {g.includes_recovery && <div><Badge tone="warn">{t.includesRecovery}</Badge></div>}
+                          {g.includes_recovery && (
+                            <div>
+                              <Badge tone="warn">{t.includesRecovery}</Badge>
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td data-label={t.colAsset} className="px-4 py-3 whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <ChainIcon chain={g.chain_code} className="h-4 w-4" />
                             <TokenIcon symbol={g.token_symbol} className="h-3.5 w-3.5" />
                             <span className="text-xs font-medium">{g.token_symbol}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono-num text-xs">{g.receiver_count}</td>
-                        <td className="px-4 py-3 text-right font-mono-num text-xs">{g.transfer_count}</td>
-                        <td className="px-4 py-3 text-right">
+                        <td data-label={t.colReceivers} className="px-4 py-3 text-right font-mono-num text-xs">
+                          {g.receiver_count}
+                        </td>
+                        <td data-label={t.colTransfers} className="px-4 py-3 text-right font-mono-num text-xs">
+                          {g.transfer_count}
+                        </td>
+                        <td data-label={t.colAmount} className="px-4 py-3 text-right">
                           <MoneyAmount micro={g.total_micro_usd} className="text-[13px] font-semibold" />
                         </td>
-                        <td className="px-5 py-3 text-right">
+                        <td data-label={t.actions} className="px-5 py-3 text-right">
                           <Button
                             variant="secondary"
                             size="xs"
@@ -443,113 +463,267 @@ export function TreasuryPage() {
         </>
       ) : (
         <>
-          <Card className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ph-border)] px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-[var(--ph-ink)]">{t.sweepBatchesTitle}</h2>
-              <select
-                value={batchStatusFilter}
-                onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}
-                className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
-              >
-                <option value="">
-                  {t.status}: {t.all}
-                </option>
-                <option value="pending">{t.st_pending}</option>
-                <option value="confirmed">{t.st_confirmed}</option>
-                <option value="voided">{t.st_voided}</option>
-              </select>
-            </div>
-            {batches.length === 0 && !batchesQ.isLoading ? (
-              <EmptyState title={t.noData} />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
-                      <th className="px-5 py-2.5">{t.colTime}</th>
-                      <th className="px-4 py-2.5">{t.colAsset}</th>
-                      <th className="px-4 py-2.5">{t.colMode}</th>
-                      <th className="px-4 py-2.5">{t.colTxHash}</th>
-                      <th className="px-4 py-2.5 text-right">{t.colAmount}</th>
-                      <th className="px-4 py-2.5">{t.status}</th>
-                      <th className="px-5 py-2.5 text-right">{t.actions}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--ph-border)]">
-                    {batches.map((b) => (
-                      <tr
-                        key={b.id}
-                        onClick={() => setSelectedBatch(b)}
-                        className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/60"
-                      >
-                        <td className="px-5 py-2.5 font-mono-num text-xs text-[var(--ph-ink-muted)] whitespace-nowrap">
-                          {formatTimestamp(b.created_at, locale)}
-                        </td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <ChainIcon chain={b.chain_code} className="h-4 w-4" />
-                            <span className="text-xs font-medium">{b.token_symbol}</span>
-                            <span className="font-mono-num text-[11px] text-[var(--ph-ink-muted)]">
-                              ({b.item_count})
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <Badge tone="neutral">
-                            {b.mode === "auto" ? t.modeAuto : b.mode === "offline" ? t.modeOffline : b.mode}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
-                          <AddressPill value={b.tx_hash} explorerUrl={explorerTxUrl(b.chain_code, b.tx_hash)} />
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <MoneyAmount micro={b.total_micro_usd} className="text-xs font-medium" />
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="inline-flex items-center gap-1.5">
-                            <StatusBadge status={b.status} />
-                            {b.status === "pending" && b.needs_attention && (
-                              <Badge tone="danger" dot>
-                                {t.st_needs_attention}
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          {b.status === "pending" && (
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button
-                                variant="secondary"
-                                size="xs"
-                                disabled={recheckMut.isPending}
-                                onClick={() => recheckMut.mutate(b.id)}
-                              >
-                                <RefreshCw className="h-3 w-3" />
-                                <span>{t.recheckReceipt}</span>
-                              </Button>
-                              <Button
-                                variant={b.needs_attention ? "danger" : "ghost"}
-                                size="xs"
-                                onClick={() => {
-                                  setResolveBatch(b);
-                                  setResolveTxHash("");
-                                  setResolveNote("");
-                                  setResolveAckCrossChain(false);
-                                }}
-                              >
-                                <Wrench className="h-3 w-3" />
-                                <span>{t.verifyReplacement}</span>
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          <Workbench view={view} kind="treasury">
+            <Card className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ph-border)] px-5 py-3.5">
+                <h2 className="text-sm font-semibold text-[var(--ph-ink)]">{t.sweepBatchesTitle}</h2>
+                <select
+                  value={batchStatusFilter}
+                  onChange={(e) => setBatchStatusFilter(e.target.value)}
+                  className="h-8 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
+                >
+                  <option value="">
+                    {t.status}: {t.all}
+                  </option>
+                  <option value="needs_attention">{t.st_needs_attention}</option>
+                  <option value="pending">{t.st_pending}</option>
+                  <option value="confirmed">{t.st_confirmed}</option>
+                  <option value="voided">{t.st_voided}</option>
+                </select>
               </div>
-            )}
-          </Card>
+              {batches.length === 0 && !batchesQ.isLoading ? (
+                <EmptyState title={t.noData} />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
+                        <th className="px-5 py-2.5">{t.colTime}</th>
+                        <th className="px-4 py-2.5">{t.colAsset}</th>
+                        <th className="px-4 py-2.5">{t.colMode}</th>
+                        <th className="px-4 py-2.5">{t.colTxHash}</th>
+                        <th className="px-4 py-2.5 text-right">{t.colAmount}</th>
+                        <th className="px-4 py-2.5">{t.status}</th>
+                        <th className="px-5 py-2.5 text-right">{t.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--ph-border)]">
+                      {batches.map((b) => (
+                        <tr
+                          key={b.id}
+                          {...view.row(b.id)}
+                          className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/60"
+                        >
+                          <td
+                            data-field="date"
+                            className="px-5 py-2.5 font-mono-num text-xs text-[var(--ph-ink-muted)] whitespace-nowrap"
+                          >
+                            {formatTimestamp(b.created_at, locale)}
+                          </td>
+                          <td data-field="primary" className="px-4 py-2.5 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <ChainIcon chain={b.chain_code} className="h-4 w-4" />
+                              <span className="text-xs font-medium">{b.token_symbol}</span>
+                              <span className="font-mono-num text-[11px] text-[var(--ph-ink-muted)]">
+                                ({b.item_count})
+                              </span>
+                            </div>
+                          </td>
+                          <td data-field="extra" className="px-4 py-2.5">
+                            <Badge tone="neutral">
+                              {b.mode === "auto" ? t.modeAuto : b.mode === "offline" ? t.modeOffline : b.mode}
+                            </Badge>
+                          </td>
+                          <td data-field="extra" className="px-4 py-2.5">
+                            <AddressPill value={b.tx_hash} explorerUrl={explorerTxUrl(b.chain_code, b.tx_hash)} />
+                          </td>
+                          <td data-field="value" className="px-4 py-2.5 text-right">
+                            <MoneyAmount micro={b.total_micro_usd} className="text-xs font-medium" />
+                          </td>
+                          <td data-field="status" className="px-4 py-2.5">
+                            <div className="inline-flex items-center gap-1.5">
+                              <StatusBadge status={b.status} />
+                              {b.status === "pending" && b.needs_attention && (
+                                <Badge tone="danger" dot>
+                                  {t.st_needs_attention}
+                                </Badge>
+                              )}
+                            </div>
+                          </td>
+                          <td data-field="actions" className="px-5 py-2.5 text-right whitespace-nowrap">
+                            {b.status === "pending" && (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  variant="secondary"
+                                  size="xs"
+                                  disabled={recheckMut.isPending}
+                                  onClick={() => recheckMut.mutate(b.id)}
+                                >
+                                  <RefreshCw className="h-3 w-3" />
+                                  <span>{t.recheckReceipt}</span>
+                                </Button>
+                                <Button
+                                  variant={b.needs_attention ? "danger" : "ghost"}
+                                  size="xs"
+                                  onClick={() => {
+                                    setResolveBatch(b);
+                                    setResolveTxHash("");
+                                    setResolveNote("");
+                                    setResolveAckCrossChain(false);
+                                  }}
+                                >
+                                  <Wrench className="h-3 w-3" />
+                                  <span>{t.verifyReplacement}</span>
+                                </Button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+            <Inspector
+              recordId={view.id}
+              busy={batchesQ.isLoading || restored.isLoading}
+              query={restored}
+              open={Boolean(selectedBatch)}
+              onOpenChange={(o) => !o && view.select("")}
+              title={selectedBatch ? `${t.sweepBatchPrefix} ${selectedBatch.token_symbol}` : ""}
+              subtitle={selectedBatch ? <span className="font-mono-num">{selectedBatch.id}</span> : undefined}
+            >
+              {selectedBatch && (
+                <div className="space-y-4 text-xs">
+                  <div className="flex items-center justify-between rounded-xl border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-3.5">
+                    <MoneyAmount
+                      micro={selectedBatch.total_micro_usd}
+                      suffix={selectedBatch.token_symbol}
+                      className="text-xl font-semibold"
+                    />
+                    <div className="inline-flex items-center gap-1.5">
+                      <StatusBadge status={selectedBatch.status} />
+                      {selectedBatch.void_reason && (
+                        <Badge tone="neutral">
+                          {selectedBatch.void_reason === "superseded" ? t.st_superseded : t.st_reverted}
+                        </Badge>
+                      )}
+                      {selectedBatch.status === "pending" && selectedBatch.needs_attention && (
+                        <Badge tone="danger" dot>
+                          {t.st_needs_attention}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-2 rounded-xl border border-[var(--ph-border)] p-3.5">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ph-ink-muted)]">{t.colTxHash}</span>
+                      <AddressPill
+                        value={selectedBatch.tx_hash}
+                        explorerUrl={explorerTxUrl(selectedBatch.chain_code, selectedBatch.tx_hash)}
+                      />
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ph-ink-muted)]">{t.colVault}</span>
+                      <AddressPill
+                        value={selectedBatch.vault_address}
+                        explorerUrl={explorerAddrUrl(selectedBatch.chain_code, selectedBatch.vault_address)}
+                      />
+                    </div>
+                    {selectedBatch.original_tx_hash && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{t.originalHash}</span>
+                        <AddressPill
+                          value={selectedBatch.original_tx_hash}
+                          explorerUrl={explorerTxUrl(selectedBatch.chain_code, selectedBatch.original_tx_hash)}
+                        />
+                      </div>
+                    )}
+                    {selectedBatch.block_hash && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span>#{selectedBatch.block_number}</span>
+                        <AddressPill value={selectedBatch.block_hash} />
+                      </div>
+                    )}
+                    {selectedBatch.nonce !== undefined && (
+                      <div className="flex justify-between">
+                        <span className="text-[var(--ph-ink-muted)]">{t.nonceLabel}</span>
+                        <span className="font-mono-num">{selectedBatch.nonce}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ph-ink-muted)]">{t.colTransfers}</span>
+                      <span className="font-mono-num">{selectedBatch.item_count}</span>
+                    </div>
+                  </div>
+                  {evidenceQ.isError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 text-[var(--ph-danger-ink)]"
+                    >
+                      {extractErrorMessage(evidenceQ.error)}
+                    </div>
+                  )}
+                  {evidenceQ.isFetching && <p className="text-[var(--ph-ink-muted)]">{t.loading}</p>}
+                  {evidenceQ.data && (
+                    <>
+                      {evidenceQ.data.status === "pending" && (
+                        <div className="rounded-xl border border-[#b2ddff] bg-[var(--ph-info-bg)] p-3 text-[var(--ph-info-ink)]">
+                          <span>{t.evidencePending}</span>
+                          {(evidenceQ.data.confirmations ?? 0) > 0 && (
+                            <span className="ml-1.5 font-mono-num font-semibold">
+                              ({evidenceQ.data.confirmations} {t.confirmationsCount})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {evidenceQ.data.status === "reverted" && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 text-[var(--ph-danger-ink)]"
+                        >
+                          {t.evidenceReverted}
+                        </div>
+                      )}
+                      {evidenceQ.data.status === "unavailable" && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-[#fedf89] bg-[var(--ph-warn-bg)] p-3 text-[var(--ph-warn-ink)]"
+                        >
+                          <div className="font-medium">{t.evidenceUnavailable}</div>
+                          {evidenceQ.data.error && (
+                            <div className="mt-1 break-words font-mono-num text-[11px]">{evidenceQ.data.error}</div>
+                          )}
+                        </div>
+                      )}
+                      {(evidenceQ.data.data ?? []).map((row) => (
+                        <div key={row.address} className="space-y-2 border-t border-[var(--ph-border)] pt-3">
+                          <AddressPill
+                            value={row.address}
+                            explorerUrl={explorerAddrUrl(selectedBatch.chain_code, row.address)}
+                          />
+                          <dl className="grid grid-cols-2 gap-3">
+                            <div>
+                              <dt className="text-[var(--ph-ink-muted)]">{t.expectedRaw}</dt>
+                              <dd className="break-all font-mono-num">{row.expected_raw}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-[var(--ph-ink-muted)]">{t.observedRaw}</dt>
+                              <dd
+                                className={
+                                  row.observed_raw?.join() === row.expected_raw
+                                    ? "break-all font-mono-num"
+                                    : "break-all font-mono-num text-[var(--ph-danger-ink)]"
+                                }
+                              >
+                                {row.observed_raw?.join(" + ") || "—"}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  {selectedBatch.error_summary && (
+                    <div className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 font-mono-num text-[11px] text-[var(--ph-danger-ink)]">
+                      {selectedBatch.error_summary}
+                    </div>
+                  )}
+                </div>
+              )}
+            </Inspector>
+          </Workbench>
         </>
       )}
       <Drawer
@@ -600,9 +774,11 @@ export function TreasuryPage() {
             {offlinePlan.includes_recovery && <Badge tone="warn">{t.includesRecovery}</Badge>}
             {Boolean(offlinePlan.skipped?.length) && (
               <details className="rounded-lg border border-[var(--ph-border)] p-3">
-                <summary className="cursor-pointer">{t.balanceMismatch} ({offlinePlan.skipped?.length})</summary>
+                <summary className="cursor-pointer">
+                  {t.balanceMismatch} ({offlinePlan.skipped?.length})
+                </summary>
                 <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
-                  {offlinePlan.skipped?.map(row => (
+                  {offlinePlan.skipped?.map((row) => (
                     <div key={row.address} className="break-all">
                       <AddressPill value={row.address} /> {row.expected_raw} / {row.observed_raw}
                     </div>
@@ -611,8 +787,12 @@ export function TreasuryPage() {
               </details>
             )}
             {offlinePlan.next_receiver && (
-              <Button size="sm" variant="secondary" disabled={exportMut.isPending}
-                onClick={() => exportMut.mutate({ ...offlinePlan, after: offlinePlan.next_receiver })}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={exportMut.isPending}
+                onClick={() => exportMut.mutate({ ...offlinePlan, after: offlinePlan.next_receiver })}
+              >
                 {t.nextReceivers}
               </Button>
             )}
@@ -776,132 +956,6 @@ export function TreasuryPage() {
       </Modal>
 
       {/* Batch Detail Drawer */}
-      <Drawer
-        open={Boolean(selectedBatch)}
-        onOpenChange={(o) => !o && setSelectedBatch(null)}
-        title={selectedBatch ? `${t.sweepBatchPrefix} ${selectedBatch.token_symbol}` : ""}
-        subtitle={selectedBatch ? <span className="font-mono-num">{selectedBatch.id}</span> : undefined}
-      >
-        {selectedBatch && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-3.5">
-              <MoneyAmount
-                micro={selectedBatch.total_micro_usd}
-                suffix={selectedBatch.token_symbol}
-                className="text-xl font-semibold"
-              />
-              <div className="inline-flex items-center gap-1.5">
-                <StatusBadge status={selectedBatch.status} />
-                {selectedBatch.void_reason && <Badge tone="neutral">{selectedBatch.void_reason === "superseded" ? t.st_superseded : t.st_reverted}</Badge>}
-                {selectedBatch.status === "pending" && selectedBatch.needs_attention && (
-                  <Badge tone="danger" dot>
-                    {t.st_needs_attention}
-                  </Badge>
-                )}
-              </div>
-            </div>
-            <div className="space-y-2 rounded-xl border border-[var(--ph-border)] p-3.5">
-              <div className="flex justify-between">
-                <span className="text-[var(--ph-ink-muted)]">{t.colTxHash}</span>
-                <AddressPill
-                  value={selectedBatch.tx_hash}
-                  explorerUrl={explorerTxUrl(selectedBatch.chain_code, selectedBatch.tx_hash)}
-                />
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--ph-ink-muted)]">{t.colVault}</span>
-                <AddressPill
-                  value={selectedBatch.vault_address}
-                  explorerUrl={explorerAddrUrl(selectedBatch.chain_code, selectedBatch.vault_address)}
-                />
-              </div>
-              {selectedBatch.original_tx_hash && (
-                <div className="flex items-center justify-between gap-2">
-                  <span>{t.originalHash}</span>
-                  <AddressPill value={selectedBatch.original_tx_hash} explorerUrl={explorerTxUrl(selectedBatch.chain_code, selectedBatch.original_tx_hash)} />
-                </div>
-              )}
-              {selectedBatch.block_hash && (
-                <div className="flex items-center justify-between gap-2">
-                  <span>#{selectedBatch.block_number}</span>
-                  <AddressPill value={selectedBatch.block_hash} />
-                </div>
-              )}
-              {selectedBatch.nonce !== undefined && (
-                <div className="flex justify-between">
-                  <span className="text-[var(--ph-ink-muted)]">{t.nonceLabel}</span>
-                  <span className="font-mono-num">{selectedBatch.nonce}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-[var(--ph-ink-muted)]">{t.colTransfers}</span>
-                <span className="font-mono-num">{selectedBatch.item_count}</span>
-              </div>
-            </div>
-            {evidenceQ.isError && (
-              <div role="alert" className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 text-[var(--ph-danger-ink)]">
-                {extractErrorMessage(evidenceQ.error)}
-              </div>
-            )}
-            {evidenceQ.isFetching && <p className="text-[var(--ph-ink-muted)]">{t.loading}</p>}
-            {evidenceQ.data && (
-              <>
-                {evidenceQ.data.status === "pending" && (
-                  <div className="rounded-xl border border-[#b2ddff] bg-[var(--ph-info-bg)] p-3 text-[var(--ph-info-ink)]">
-                    <span>{t.evidencePending}</span>
-                    {(evidenceQ.data.confirmations ?? 0) > 0 && (
-                      <span className="ml-1.5 font-mono-num font-semibold">
-                        ({evidenceQ.data.confirmations} {t.confirmationsCount})
-                      </span>
-                    )}
-                  </div>
-                )}
-                {evidenceQ.data.status === "reverted" && (
-                  <div role="alert" className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 text-[var(--ph-danger-ink)]">
-                    {t.evidenceReverted}
-                  </div>
-                )}
-                {evidenceQ.data.status === "unavailable" && (
-                  <div role="alert" className="rounded-xl border border-[#fedf89] bg-[var(--ph-warn-bg)] p-3 text-[var(--ph-warn-ink)]">
-                    <div className="font-medium">{t.evidenceUnavailable}</div>
-                    {evidenceQ.data.error && (
-                      <div className="mt-1 break-words font-mono-num text-[11px]">{evidenceQ.data.error}</div>
-                    )}
-                  </div>
-                )}
-                {(evidenceQ.data.data ?? []).map((row) => (
-                  <div key={row.address} className="space-y-2 border-t border-[var(--ph-border)] pt-3">
-                    <AddressPill value={row.address} explorerUrl={explorerAddrUrl(selectedBatch.chain_code, row.address)} />
-                    <dl className="grid grid-cols-2 gap-3">
-                      <div>
-                        <dt className="text-[var(--ph-ink-muted)]">{t.expectedRaw}</dt>
-                        <dd className="break-all font-mono-num">{row.expected_raw}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[var(--ph-ink-muted)]">{t.observedRaw}</dt>
-                        <dd
-                          className={
-                            row.observed_raw?.join() === row.expected_raw
-                              ? "break-all font-mono-num"
-                              : "break-all font-mono-num text-[var(--ph-danger-ink)]"
-                          }
-                        >
-                          {row.observed_raw?.join(" + ") || "—"}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
-              </>
-            )}
-            {selectedBatch.error_summary && (
-              <div className="rounded-xl border border-[#fecdca] bg-[var(--ph-danger-bg)] p-3 font-mono-num text-[11px] text-[var(--ph-danger-ink)]">
-                {selectedBatch.error_summary}
-              </div>
-            )}
-          </div>
-        )}
-      </Drawer>
 
       {/* Resolve Pending Batch Modal */}
       <Modal

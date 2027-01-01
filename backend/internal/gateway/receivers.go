@@ -200,6 +200,7 @@ type QuarantinePage struct {
 }
 
 func (s *Service) ListQuarantinedReceivers(ctx context.Context, appID string, cursor string, limit int) (QuarantinePage, error) {
+	appID = strings.TrimSpace(appID)
 	var page QuarantinePage
 	if limit <= 0 || limit > 100 {
 		limit = 30

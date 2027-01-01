@@ -150,7 +150,7 @@ func NewAdminRouter(deps Dependencies) (http.Handler, huma.API) {
 		_, _ = w.Write(buf.Bytes())
 	})
 
-	humaCfg := huma.DefaultConfig("PayHex Admin API", "1.0.0")
+	humaCfg := huma.DefaultConfig("PayHex Admin API", "1.1.1")
 	humaCfg.OpenAPIPath = "/admin/v1/openapi"
 	humaCfg.DocsPath = "/admin/v1/docs"
 	humaCfg.SchemasPath = "/admin/v1/schemas"
@@ -964,6 +964,20 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 	type sweepBatchOut struct {
 		Body gateway.SweepBatchView
 	}
+	type batchDetailIn struct {
+		ID    string `path:"id"`
+		AppID string `query:"app_id"`
+	}
+	huma.Register(hapi, huma.Operation{
+		OperationID: "admin-sweep-details", Method: http.MethodGet,
+		Path: "/admin/v1/sweeps/batches/{id}", Summary: "Inspect one batch outside the current history page", Tags: []string{"Treasury"},
+	}, func(ctx context.Context, in *batchDetailIn) (*sweepBatchOut, error) {
+		batch, err := deps.Gateway.AdminSweepBatch(ctx, in.AppID, in.ID)
+		if err != nil {
+			return nil, mapErr(err)
+		}
+		return &sweepBatchOut{Body: batch}, nil
+	})
 	huma.Register(hapi, huma.Operation{
 		OperationID: "admin-sweep-offline-confirm",
 		Method:      http.MethodPost,
@@ -1163,9 +1177,10 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 	})
 
 	type listAuditIn struct {
-		Action string `query:"action"`
-		Cursor string `query:"cursor"`
-		Limit  int    `query:"limit"`
+		AuditID string `query:"audit_id"`
+		Action  string `query:"action"`
+		Cursor  string `query:"cursor"`
+		Limit   int    `query:"limit"`
 	}
 	type auditPageOut struct {
 		Body gateway.AuditLogPageView
@@ -1177,7 +1192,7 @@ func registerAdminV1(hapi huma.API, deps Dependencies) {
 		Summary:     "Cursor-paginated list of immutable audit log entries",
 		Tags:        []string{"System"},
 	}, func(ctx context.Context, in *listAuditIn) (*auditPageOut, error) {
-		page, err := deps.Gateway.ListAuditLogs(ctx, in.Action, in.Cursor, in.Limit)
+		page, err := deps.Gateway.ListAuditLogs(ctx, in.Action, in.AuditID, in.Cursor, in.Limit)
 		if err != nil {
 			return nil, mapErr(err)
 		}

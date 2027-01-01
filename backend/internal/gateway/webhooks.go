@@ -110,7 +110,7 @@ func (s *Service) ListWebhookDeliveries(ctx context.Context, appID, status, even
 		}
 	}
 	rows, err := s.store.Read(ctx).ListWebhookDeliveriesCursor(ctx, store.ListWebhookDeliveriesCursorParams{
-		DeliveryID: deliveryID,
+		DeliveryID: strings.TrimSpace(deliveryID),
 		AppID:      strings.TrimSpace(appID),
 		Status:     strings.ToLower(strings.TrimSpace(status)),
 		EventType:  strings.TrimSpace(eventType),

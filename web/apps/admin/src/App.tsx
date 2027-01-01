@@ -1,7 +1,7 @@
 import { ApplicationScope, scopeParams } from "./lib/scope";
 import { QueryFailure } from "./components/QueryFailure";
 import React from "react";
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, useLocation, useSearchParams, NavLink, Navigate, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -182,7 +182,22 @@ function ConsoleLayout({
   const [searchOpen, setSearchOpen] = React.useState(false);
 
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [appId, setAppId] = React.useState("");
+  const location = useLocation();
+  const [scopeParamsURL, setScopeParams] = useSearchParams();
+  const [appId, setAppId] = React.useState(() => {
+    try { return sessionStorage.getItem("payhex-console-app") ?? ""; }
+    catch { return ""; }
+  });
+  function switchApp(id: string) {
+    if (!location.pathname.startsWith("/system") && !location.pathname.startsWith("/apps")) {
+      const next = new URLSearchParams(scopeParamsURL);
+      next.delete("inspect");
+      setScopeParams(next, { replace: true });
+    }
+    setAppId(id);
+    try { sessionStorage.setItem("payhex-console-app", id); } catch { /* Keep the in-memory filter. */ }
+    setMenuOpen(false);
+  }
   const appsQ = useQuery({
     queryKey: ["admin-apps"],
     queryFn: async () => unwrap(await adminApi.GET("/admin/v1/apps")).data ?? [],
@@ -280,7 +295,7 @@ function ConsoleLayout({
             <span>{activeApp ? Array.from(activeApp.name)[0]?.toUpperCase() : <Grid2X2 size={15} />}</span>
             <strong className="truncate">{activeApp?.name || appId || t.allApps}</strong>
             <ChevronsUpDown className="ml-auto shrink-0 text-[var(--ph-ink-muted)]" size={15} />
-            <select value={appId} aria-label={t.appScope} onChange={e => setAppId(e.target.value)}>
+            <select value={appId} aria-label={t.appScope} onChange={e => switchApp(e.target.value)}>
               <option value="">{t.allApps}</option>
               {appsQ.data?.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>

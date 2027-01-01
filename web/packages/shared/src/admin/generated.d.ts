@@ -398,6 +398,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/sweeps/batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect one batch outside the current history page */
+        get: operations["admin-sweep-details"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/sweeps/batches/{id}/evidence": {
         parameters: {
             query?: never;
@@ -1326,6 +1343,7 @@ export interface components {
             action: string;
             actor: string;
             created_at: string;
+            id: string;
         };
         RotateRcvInBody: {
             /**
@@ -1839,6 +1857,7 @@ export interface operations {
     "admin-list-audit": {
         parameters: {
             query?: {
+                audit_id?: string;
                 action?: string;
                 cursor?: string;
                 limit?: number;
@@ -2448,6 +2467,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SweepBatchesListOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-sweep-details": {
+        parameters: {
+            query?: {
+                app_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepBatchView"];
                 };
             };
             /** @description Error */

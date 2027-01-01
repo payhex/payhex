@@ -43,7 +43,7 @@ func NewPublicRouter(deps Dependencies) (http.Handler, huma.API) {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	humaCfg := huma.DefaultConfig("PayHex API", "1.0.0")
+	humaCfg := huma.DefaultConfig("PayHex API", "1.1.1")
 	humaCfg.OpenAPIPath = "/v1/openapi"
 	humaCfg.DocsPath = "/v1/docs"
 	humaCfg.SchemasPath = "/v1/schemas"

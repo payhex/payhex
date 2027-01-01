@@ -1,21 +1,10 @@
+import { useDebouncedFilter, useInspection, Workbench, Inspector } from "../components/Workbench";
 import { QueryFailure } from "../components/QueryFailure";
 import { useNavigate, useParams } from "react-router";
 import React from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, History, RefreshCw, ShieldCheck } from "lucide-react";
-import {
-  AddressPill,
-  Badge,
-  Button,
-  Card,
-  ChainIcon,
-  Drawer,
-  EmptyState,
-  Modal,
-  Switch,
-  Tabs,
-  useToast,
-} from "@payhex/ui";
+import { AddressPill, Badge, Button, Card, ChainIcon, EmptyState, Modal, Switch, Tabs, useToast } from "@payhex/ui";
 import { formatTimestamp } from "@payhex/shared";
 import {
   adminApi,
@@ -49,8 +38,8 @@ export function SystemPage() {
   const qc = useQueryClient();
 
   const [freezeTarget, setFreezeTarget] = React.useState<boolean | null>(null);
-  const [actionFilter, setActionFilter] = React.useState("");
-  const [selectedAudit, setSelectedAudit] = React.useState<AuditLogView | null>(null);
+  const [actionInput, setActionInput, actionFilter] = useDebouncedFilter("action");
+  const view = useInspection();
 
   const settingsQ = useQuery({
     enabled: section === "runtime",
@@ -91,6 +80,18 @@ export function SystemPage() {
   });
 
   const auditItems = auditQ.data?.pages.flatMap((p) => p.data ?? []) ?? [];
+  const inList = auditItems.find((item) => item.id === view.id);
+  const restored = useQuery({
+    queryKey: ["admin-audit", { record: view.id }],
+    enabled: section === "audit" && Boolean(view.id && !inList && auditQ.isSuccess),
+    queryFn: async () =>
+      unwrap(
+        await adminApi.GET("/admin/v1/audit", {
+          params: { query: { audit_id: view.id } },
+        }),
+      ).data?.find((row) => row.id === view.id) ?? null,
+  });
+  const selectedAudit = inList ?? restored.data;
 
   const freezeMut = useMutation({
     mutationFn: async (enabled: boolean) =>
@@ -125,7 +126,9 @@ export function SystemPage() {
     onError: (e) => toast.push(extractErrorMessage(e), "danger"),
   });
 
-  const failed = (section === "runtime" ? [settingsQ, chainsQ] : section === "contracts" ? [contractsQ] : [auditQ]).find(q => q.isError);
+  const failed = (
+    section === "runtime" ? [settingsQ, chainsQ] : section === "contracts" ? [contractsQ] : [auditQ]
+  ).find((q) => q.isError);
   const frozen = Boolean(settingsQ.data?.maintenance_freeze);
   const chains = chainsQ.data ?? [];
   const contracts = contractsQ.data;
@@ -192,7 +195,7 @@ export function SystemPage() {
               <p className="mt-0.5 text-xs text-[var(--ph-ink-muted)]">{t.contractsSub}</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
+              <table className="grouped-table w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
                     <th className="px-5 py-2.5">{t.colChain}</th>
@@ -206,7 +209,7 @@ export function SystemPage() {
                 <tbody className="divide-y divide-[var(--ph-border)]">
                   {chains.map((ch) => (
                     <tr key={ch.code} className="hover:bg-[var(--ph-surface-muted)]/60">
-                      <td className="px-5 py-3">
+                      <td data-label={t.colChain} className="px-5 py-3">
                         <div className="flex items-center gap-2.5">
                           <ChainIcon chain={ch.code} className="h-6 w-6" />
                           <div>
@@ -217,7 +220,7 @@ export function SystemPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t.deployerRegistryCol} className="px-4 py-3">
                         <div className="flex flex-col gap-1">
                           <AddressPill
                             value={ch.deployer_address}
@@ -229,7 +232,7 @@ export function SystemPage() {
                           />
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t.colQuorum} className="px-4 py-3">
                         {ch.quorum_active ? (
                           <Badge tone="ok" dot>
                             {t.quorumOn} ({ch.rpc_configured})
@@ -242,29 +245,39 @@ export function SystemPage() {
                           <Badge tone="neutral">{t.quorumNone}</Badge>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-num text-xs text-[var(--ph-ink-secondary)]">
+                      <td
+                        data-label={t.colBlock}
+                        className="px-4 py-3 text-right font-mono-num text-xs text-[var(--ph-ink-secondary)]"
+                      >
                         {ch.last_scanned_block > 0 ? `#${ch.last_scanned_block.toLocaleString("en-US")}` : "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t.colActive} className="px-4 py-3">
                         <Switch
                           checked={ch.enabled}
                           disabled={toggleChainMut.isPending}
                           onCheckedChange={(v) => toggleChainMut.mutate({ code: ch.code, enabled: v })}
                         />
                       </td>
-                      <td className="px-5 py-3 text-right">
+                      <td data-label={t.colStatus} className="px-5 py-3 text-right">
                         {!ch.enabled ? (
-                          <Badge tone="neutral" dot>{t.paused}</Badge>
+                          <Badge tone="neutral" dot>
+                            {t.paused}
+                          </Badge>
                         ) : ch.last_scan_error ? (
                           <Badge tone="danger" dot>
-                            {ch.last_scan_error.startsWith("RPC_DISAGREEMENT") || ch.last_scan_error.startsWith("CHAIN_REORG")
+                            {ch.last_scan_error.startsWith("RPC_DISAGREEMENT") ||
+                            ch.last_scan_error.startsWith("CHAIN_REORG")
                               ? t.halted
                               : t.scanError}
                           </Badge>
                         ) : ch.payable ? (
-                          <Badge tone="ok" dot>{t.payable}</Badge>
+                          <Badge tone="ok" dot>
+                            {t.payable}
+                          </Badge>
                         ) : (
-                          <Badge tone="warn" dot>{t.unready}</Badge>
+                          <Badge tone="warn" dot>
+                            {t.unready}
+                          </Badge>
                         )}
                         {ch.last_scan_error && (
                           <p className="ml-auto mt-1 max-w-xs break-words text-xs text-[var(--ph-danger-ink)]">
@@ -316,7 +329,7 @@ export function SystemPage() {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="grouped-table w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
                   <th className="px-5 py-2.5">{t.colChain}</th>
@@ -328,29 +341,31 @@ export function SystemPage() {
               <tbody className="divide-y divide-[var(--ph-border)]">
                 {contractChains.map((ch) => {
                   const severeErr = Boolean(
-                    ch.error &&
-                      (ch.error.includes("RPC_DISAGREEMENT") ||
-                        ch.error.toLowerCase().includes("mismatch")),
+                    ch.error && (ch.error.includes("RPC_DISAGREEMENT") || ch.error.toLowerCase().includes("mismatch")),
                   );
                   return (
                     <tr key={ch.chain_code} className="hover:bg-[var(--ph-surface-muted)]/60">
-                      <td className="px-5 py-3">
+                      <td data-label={t.colChain} className="px-5 py-3">
                         <div className="flex items-center gap-2">
                           <ChainIcon chain={ch.chain_code} className="h-5 w-5" />
                           <span className="font-medium text-[var(--ph-ink)]">{ch.display_name}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t.colVault} className="px-4 py-3">
                         {ch.on_chain_default_vault ? (
                           <AddressPill
                             value={ch.on_chain_default_vault}
-                            explorerUrl={explorerAddrUrl(ch.chain_code, ch.on_chain_default_vault, ch.explorer_base_url)}
+                            explorerUrl={explorerAddrUrl(
+                              ch.chain_code,
+                              ch.on_chain_default_vault,
+                              ch.explorer_base_url,
+                            )}
                           />
                         ) : (
                           <span className="text-xs text-[var(--ph-ink-faint)]">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t.rootOfTrustCol} className="px-4 py-3">
                         {ch.error ? (
                           <div className="space-y-1">
                             <Badge tone={severeErr ? "danger" : "warn"} dot>
@@ -388,7 +403,7 @@ export function SystemPage() {
                           </div>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-right">
+                      <td data-label={t.safeGovCol} className="px-5 py-3 text-right">
                         {ch.safe_governance_json ? (
                           <Button
                             variant="secondary"
@@ -413,74 +428,144 @@ export function SystemPage() {
         </Card>
       )}
       {!failed && section === "audit" && (
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ph-border)] px-5 py-3.5">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--ph-ink)]">{t.auditLogTitle}</h2>
-              <p className="mt-0.5 text-xs text-[var(--ph-ink-muted)]">{t.auditLogSub}</p>
+        <Workbench view={view} kind="system">
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ph-border)] px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--ph-ink)]">{t.auditLogTitle}</h2>
+                <p className="mt-0.5 text-xs text-[var(--ph-ink-muted)]">{t.auditLogSub}</p>
+              </div>
+              <input
+                value={actionInput}
+                onChange={(e) => setActionInput(e.target.value)}
+                placeholder={t.filterActionPlaceholder}
+                className="h-8 w-56 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
+              />
             </div>
-            <input
-              value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
-              placeholder={t.filterActionPlaceholder}
-              className="h-8 w-56 rounded-lg border border-[var(--ph-border)] bg-white px-2.5 text-xs outline-none focus:border-[var(--ph-primary)]"
-            />
-          </div>
-          {auditItems.length === 0 && !auditQ.isLoading ? (
-            <EmptyState icon={<History className="h-5 w-5" />} title={t.noData} />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
-                    <th className="px-5 py-2.5">{t.colTime}</th>
-                    <th className="px-4 py-2.5">{t.colActor}</th>
-                    <th className="px-4 py-2.5">{t.colAction}</th>
-                    <th className="px-4 py-2.5">{t.colEntity}</th>
-                    <th className="px-5 py-2.5 text-right">{t.colIp}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--ph-border)]">
-                  {auditItems.map((row) => (
-                    <tr
-                      key={row.id}
-                      onClick={() => setSelectedAudit(row)}
-                      className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/70"
-                    >
-                      <td className="px-5 py-2.5 font-mono-num text-xs text-[var(--ph-ink-muted)] whitespace-nowrap">
-                        {formatTimestamp(row.created_at, locale)}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs text-[var(--ph-ink)]">{row.actor}</td>
-                      <td className="px-4 py-2.5">
-                        <Badge tone="neutral" className="font-mono-num">
-                          {row.action}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-2.5 font-mono-num text-xs text-[var(--ph-ink-secondary)]">
-                        {row.entity_type} · {row.entity_id}
-                      </td>
-                      <td className="px-5 py-2.5 text-right font-mono-num text-xs text-[var(--ph-ink-muted)]">
-                        {row.client_ip || "—"}
-                      </td>
+            {auditItems.length === 0 && !auditQ.isLoading ? (
+              <EmptyState icon={<History className="h-5 w-5" />} title={t.noData} />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[var(--ph-border)] bg-[var(--ph-surface-muted)] text-[11px] font-medium uppercase tracking-wide text-[var(--ph-ink-muted)]">
+                      <th className="px-5 py-2.5">{t.colTime}</th>
+                      <th className="px-4 py-2.5">{t.colActor}</th>
+                      <th className="px-4 py-2.5">{t.colAction}</th>
+                      <th className="px-4 py-2.5">{t.colEntity}</th>
+                      <th className="px-5 py-2.5 text-right">{t.colIp}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {auditQ.hasNextPage && (
-            <div className="border-t border-[var(--ph-border)] px-4 py-2.5 text-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => auditQ.fetchNextPage()}
-                disabled={auditQ.isFetchingNextPage}
-              >
-                {t.loadMore}
-              </Button>
-            </div>
-          )}
-        </Card>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--ph-border)]">
+                    {auditItems.map((row) => (
+                      <tr
+                        key={row.id}
+                        {...view.row(row.id)}
+                        className="cursor-pointer hover:bg-[var(--ph-surface-muted)]/70"
+                      >
+                        <td
+                          data-field="date"
+                          className="px-5 py-2.5 font-mono-num text-xs text-[var(--ph-ink-muted)] whitespace-nowrap"
+                        >
+                          {formatTimestamp(row.created_at, locale)}
+                        </td>
+                        <td data-field="sub" className="px-4 py-2.5 text-xs text-[var(--ph-ink)]">
+                          {row.actor}
+                        </td>
+                        <td data-field="primary" className="px-4 py-2.5">
+                          <Badge tone="neutral" className="font-mono-num">
+                            {row.action}
+                          </Badge>
+                        </td>
+                        <td
+                          data-field="value"
+                          className="px-4 py-2.5 font-mono-num text-xs text-[var(--ph-ink-secondary)]"
+                        >
+                          {row.entity_type} · {row.entity_id}
+                        </td>
+                        <td
+                          data-field="extra"
+                          className="px-5 py-2.5 text-right font-mono-num text-xs text-[var(--ph-ink-muted)]"
+                        >
+                          {row.client_ip || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {auditQ.hasNextPage && (
+              <div className="border-t border-[var(--ph-border)] px-4 py-2.5 text-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => auditQ.fetchNextPage()}
+                  disabled={auditQ.isFetchingNextPage}
+                >
+                  {t.loadMore}
+                </Button>
+              </div>
+            )}
+          </Card>
+          <Inspector
+            recordId={view.id}
+            busy={auditQ.isLoading || restored.isLoading}
+            query={restored}
+            scoped={false}
+            open={Boolean(selectedAudit)}
+            onOpenChange={(o) => !o && view.select("")}
+            title={selectedAudit?.action ?? t.auditDetailTitle}
+            subtitle={
+              selectedAudit ? (
+                <span className="font-mono-num">
+                  {selectedAudit.actor} · {formatTimestamp(selectedAudit.created_at, locale)}
+                </span>
+              ) : undefined
+            }
+          >
+            {selectedAudit && (
+              <div className="space-y-4 text-xs">
+                <div className="space-y-2 rounded-xl border border-[var(--ph-border)] p-3.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--ph-ink-muted)]">{t.colActor}</span>
+                    <span className="font-medium text-[var(--ph-ink)]">{selectedAudit.actor}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--ph-ink-muted)]">{t.colTime}</span>
+                    <span className="font-mono-num">{formatTimestamp(selectedAudit.created_at, locale)}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--ph-ink-muted)]">{t.colIp}</span>
+                    <span className="font-mono-num">{selectedAudit.client_ip || "—"}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--ph-ink-muted)]">{t.colEntity}</span>
+                    <span className="font-mono-num break-all text-right">
+                      {selectedAudit.entity_type} · {selectedAudit.entity_id}
+                    </span>
+                  </div>
+                  {extractAuditNote(selectedAudit.detail_json) && (
+                    <div className="flex justify-between gap-3 border-t border-[var(--ph-border)] pt-2">
+                      <span className="shrink-0 text-[var(--ph-ink-muted)]">{t.note}</span>
+                      <span className="break-words text-right text-[var(--ph-ink)]">
+                        {extractAuditNote(selectedAudit.detail_json)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ph-ink-muted)]">
+                    {t.auditPayloadLabel}
+                  </div>
+                  <pre className="max-h-96 overflow-auto rounded-xl border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-3 font-mono-num text-[11px]">
+                    {prettyJSON(selectedAudit.detail_json)}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </Inspector>
+        </Workbench>
       )}
       <Modal
         open={freezeTarget !== null}
@@ -507,61 +592,6 @@ export function SystemPage() {
           </div>
         </div>
       </Modal>
-
-      {/* Restored Audit Log Detail Drawer */}
-      <Drawer
-        open={Boolean(selectedAudit)}
-        onOpenChange={(o) => !o && setSelectedAudit(null)}
-        title={selectedAudit?.action ?? t.auditDetailTitle}
-        subtitle={
-          selectedAudit ? (
-            <span className="font-mono-num">
-              {selectedAudit.actor} · {formatTimestamp(selectedAudit.created_at, locale)}
-            </span>
-          ) : undefined
-        }
-      >
-        {selectedAudit && (
-          <div className="space-y-4 text-xs">
-            <div className="space-y-2 rounded-xl border border-[var(--ph-border)] p-3.5">
-              <div className="flex justify-between gap-2">
-                <span className="text-[var(--ph-ink-muted)]">{t.colActor}</span>
-                <span className="font-medium text-[var(--ph-ink)]">{selectedAudit.actor}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[var(--ph-ink-muted)]">{t.colTime}</span>
-                <span className="font-mono-num">{formatTimestamp(selectedAudit.created_at, locale)}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[var(--ph-ink-muted)]">{t.colIp}</span>
-                <span className="font-mono-num">{selectedAudit.client_ip || "—"}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[var(--ph-ink-muted)]">{t.colEntity}</span>
-                <span className="font-mono-num break-all text-right">
-                  {selectedAudit.entity_type} · {selectedAudit.entity_id}
-                </span>
-              </div>
-              {extractAuditNote(selectedAudit.detail_json) && (
-                <div className="flex justify-between gap-3 border-t border-[var(--ph-border)] pt-2">
-                  <span className="shrink-0 text-[var(--ph-ink-muted)]">{t.note}</span>
-                  <span className="break-words text-right text-[var(--ph-ink)]">
-                    {extractAuditNote(selectedAudit.detail_json)}
-                  </span>
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ph-ink-muted)]">
-                {t.auditPayloadLabel}
-              </div>
-              <pre className="max-h-96 overflow-auto rounded-xl border border-[var(--ph-border)] bg-[var(--ph-surface-muted)] p-3 font-mono-num text-[11px]">
-                {prettyJSON(selectedAudit.detail_json)}
-              </pre>
-            </div>
-          </div>
-        )}
-      </Drawer>
     </div>
   );
 }
